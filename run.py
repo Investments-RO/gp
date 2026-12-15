@@ -69,7 +69,7 @@ def prepare(root):
         "cpu": next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                     if line.startswith("model name")),
         "compiler": subprocess.check_output(["gcc", "--version"], text=True).splitlines()[0],
-        "seeds": 100, "runs_per_budget": 5200, "evaluations": 2400, "cpu_seconds": 3600,
+        "seeds": 100, "runs_per_budget": 5200, "evaluations": 2400, "cpu_seconds": 30,
     }
     manifest = root / "manifest.json"
     if manifest.exists() and json.loads(manifest.read_text()) != setup:

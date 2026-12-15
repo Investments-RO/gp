@@ -5,7 +5,7 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
-enum { POP=64, FINAL=20, COUNT=2400, SECONDS=3600 };
+enum { POP=64, FINAL=20, COUNT=2400, SECONDS=30 };
 typedef struct { unsigned char bytes[16]; } Digest;
 typedef struct { Genome g; Score score; Digest fingerprint; } Candidate;
 typedef struct {
@@ -115,7 +115,8 @@ static void search(Decision *d,const char *prefix) {
     FILE *progress=fopen(name,"w");
     if (!progress) fail("Cannot write progress");
     fprintf(progress,"target_s,cpu_s,evaluations,attempts,invalid,admissible_leaders,best_net\n");
-    int checkpoints[]={60,300,900,1800,3600},checkpoint=0;
+    const int checkpoints[]={1,5,10,20,SECONDS};
+    int checkpoint=0;
     Rng r={UINT64_C(0xbec9a35172f981d1) ^ ((uint64_t)(d->seed+1)*UINT64_C(0x9e3779b97f4a7c15))};
     const int m=d->method, inputs=d->assisted ? 32 : 16;
     d->discovery=-1;

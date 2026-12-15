@@ -465,7 +465,7 @@ def report(market, dates, scores, summary, bands, cumulative, draws):
         cap = summary[next(i for i, key in enumerate(GROUPS) if key[1] == "count")]["median_evals"]
         description.append(f"The count comparison fixes the search allowance at {cap:,.0f} candidate outputs per run. Each scored MEP output counts separately.")
     if "time" in BUDGETS:
-        description.append("The time comparison gives every search the same CPU allowance and includes the computational cost of generating and evaluating candidates.")
+        description.append("The time comparison gives every search 30 process CPU seconds and includes the computational cost of generating and evaluating candidates.")
     return f"""<!doctype html>
     <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{name} | {title} | Genetic strategy discovery</title><style>{STYLE}</style></head>

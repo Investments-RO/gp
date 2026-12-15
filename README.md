@@ -10,7 +10,7 @@
 
 # The trading strategy a search actually picks
 
-Imagine giving a computer a market history and an hour to invent a trading strategy. It can try thousands of ideas. **Which one does it trust with the next year?**
+Give a computer a market history and 30 seconds to invent a trading strategy. It can try thousands of ideas. **Which one does it trust with the next year?**
 
 We put thirteen families of genetic programming through the same decision. For every evolutionary search, a companion generator draws fresh random programs from the same starting distribution. If evolution adds value, it should show up in the difference between those two outcomes.
 
@@ -43,9 +43,9 @@ A program makes one decision every 15 minutes. It can trade short, stay in cash 
 
 Each of 5,200 searches receives **2,400 scored outputs**. A single Multi Expression Programming chromosome supplies 24 outputs, so it consumes 24 opportunities. Repeated expressions still consume their share. This comparison measures the return on a fixed number of ideas.
 
-### 5,200 CPU hours　 /　 Equal time
+### 30 seconds per search　 /　 Equal time
 
-Every generator receives **one process CPU hour per search**. A fast representation can evaluate more ideas. A slower one can spend more effort on each candidate. Progress at 1, 5, 15, 30 and 60 minutes records how discovery unfolds. Raw inputs under this budget form the primary comparison.
+Every generator receives **30 process CPU seconds per search**. A fast representation can evaluate more ideas. A slower one can spend more effort on each candidate. Progress at 1, 5, 10, 20 and 30 seconds records how discovery unfolds. Raw inputs under this budget form the primary comparison.
 
 [See the results and availability of both comparisons →](https://investments-ro.github.io/gp/#results)
 

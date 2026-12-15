@@ -19,7 +19,7 @@ The target quantity is the **median cumulative return after modeled costs**, acr
 | Input tracks | Raw market features and an assisted track that adds 16 technical features |
 | Repetition | 100 paired seed identifiers, 0 to 99 |
 | Equal opportunity | 2,400 scored strategy outputs per search |
-| Equal compute | 3,600 process CPU seconds per search |
+| Equal compute | 30 process CPU seconds per search |
 | Outcomes | 5,200 search decisions per budget, 10,400 in total |
 
 **Primary comparison.** Raw features at equal CPU time. The equal-count comparison is independently reportable as a measure of sample efficiency. The assisted track measures sensitivity to the use of indicators. The two budgets use the same generator, seeds and data. A count run and its corresponding time run share their initial search trajectory. They are dependent observations.
@@ -97,7 +97,7 @@ Each random control continues drawing directly from the same initializer for the
 
 **Choice on B.** The same eligibility thresholds and ordering apply. The selected program, training score, validation score and run counters are sealed. If the shortlist is empty or no candidate passes B, the run holds cash on C. The 15% criterion is a historical selection rule. A strategy may lose more on C. Such losses stay in the results.
 
-The equal-time clock covers generation, execution on A, selection, fingerprints and in-search monitoring. It stops at the first completed construction at or beyond 3,600 process CPU seconds. File loading, final distinct-count sorting, B selection, C replay and report generation are excluded. Search progress is recorded at 1, 5, 15, 30 and 60 CPU minutes. The time budget rewards implementation efficiency as well as search quality. Absolute timings depend on hardware and concurrent activity.
+The equal-time clock covers generation, execution on A, selection, fingerprints and in-search monitoring. It stops at the first completed construction at or beyond 30 process CPU seconds. File loading, final distinct-count sorting, B selection, C replay and report generation are excluded. Search progress is recorded at 1, 5, 10, 20 and 30 CPU seconds. The time budget rewards implementation efficiency as well as search quality. Absolute timings depend on hardware and concurrent activity.
 
 ## 06 Evidence and uncertainty
 
@@ -135,7 +135,7 @@ make
 
 The first invocation fetches both sides of each scheduled day. Respect the data provider's terms and request limits. The runner stops on an incomplete source inventory. It reuses completed selections on restart and rejects a different source or execution manifest. Interrupted searches without a frozen decision restart from the same seed. A time-limited rerun can complete a different number of evaluations.
 
-The full time comparison requires at least **5,200 CPU hours**, plus the separate count comparison, data collection, validation, replay and inference. On 36 fully available logical CPUs the time arm alone has a theoretical minimum of 144 hours and 27 minutes.
+The time comparison allocates **43 CPU hours and 20 minutes** across 5,200 searches. With 36 workers, the 145 batches take about 73 minutes at full availability. Data collection, the separate count comparison, validation, replay and inference take additional time. The 30-second budget was set before the first search began.
 
 | Artifact inside the work directory | Contents |
 |:--|:--|
