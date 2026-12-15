@@ -17,7 +17,11 @@ All thirteen methods face the same decision. Given the information available now
 
 ## What the comparison measures
 
-**Each method has its own random control.** The control keeps that method's initial program generator and draws fresh candidates throughout the search. Its evolutionary counterpart can also inherit and modify previous candidates. Both face the same input track, trading costs, selection rules and evaluation period. This comparison asks how much the evolutionary operators add to the opportunities already present in the representation.
+**Each method has its own random control.** Both searches pay for the first 64 valid genomes, maintain a population and run Pareto tournaments to choose two references. The evolutionary arm changes or combines selected parents. The control draws a fresh candidate independently on every attempt. Initialization and the 10% refresh attempts earn no discovery credit in either arm.
+
+**A qualifying child must retain something and improve something.** At least one calculation used by its output must match an operator and its operands in a parent program. A shared input or constant alone is insufficient. This structural check gives evidence of reuse, though identical calculations can arise independently. Both arms require a previously unseen program fingerprint and an improvement of at least 25 basis points in net return minus maximum drawdown over the stronger reference on the same condition.
+
+The [strict quality requirements](PROTOCOL.md#the-first-eligible-program) cover return, drawdown, daily profit factor, Sharpe and exposure. Each applies at ordinary and doubled costs in each historical window. The rerun uses a fresh random stream with the same 40 paired identifiers. The 2026 market history had already been examined, so results remain exploratory.
 
 **Execution speed is a secondary comparison.** The time budget measures outputs per CPU second over 30 seconds. The count budget measures CPU time to score 2,400 outputs. Each ranking uses the median of 40 searches, with raw and assisted inputs reported separately. An implementation can process many candidates quickly yet need more time to find an eligible solution.
 
@@ -27,7 +31,7 @@ All thirteen methods face the same decision. Given the information available now
 
 **Tree-based genetic programming** · A rule can travel as a single branch.
 
-An expression starts with market inputs and constants at its leaves. Each branch combines earlier values. To change one part of a strategy, the search picks a node and replaces its entire branch. It draws that branch from the other parent with 65% probability and grows a fresh one otherwise.
+An expression starts with market inputs and constants at its leaves. Each branch combines earlier values. To change one part of a strategy, the search picks a node and replaces its entire branch. It draws that branch from the other parent with 65% probability and grows a fresh one otherwise. A mutation that would replace the entire tree with a new random expression is rejected.
 
 This implementation uses a single value domain. A comparison can feed a calculation directly. That freedom provides a useful reference for measuring what type constraints change.
 
@@ -59,7 +63,9 @@ An overwrite can make a long stretch of code inactive. The experiment measures t
 
 Every position defines an expression. A later expression can reuse any earlier one. The search can therefore consider both a simple signal and a more elaborate rule built from it in the same pass.
 
-The 24 outputs share a calculation history. They can be highly correlated or even identical. At 2,400 evaluations, MEP scores 100 chromosomes while a single-output method scores 2,400. Both simulate 2,400 accounts. The [workload counters](PROTOCOL.md#what-counts-as-one-evaluation) show how much of the calculation MEP shares.
+The 24 outputs share a calculation history. They can be highly correlated or even identical. At 2,400 evaluations, MEP scores 100 chromosomes while a single-output method scores 2,400. Both simulate 2,400 accounts. MEP's 64 initial chromosomes consume 1,536 evaluations. That leaves 36 chromosomes, or 864 outputs, before accounting for refresh attempts and duplicate programs.
+
+For each market condition the comparison takes the highest return minus drawdown among all 24 outputs of each parent. A child must improve on the stronger of those two scores. Only the calculations feeding the candidate output can demonstrate retained structure. The [workload counters](PROTOCOL.md#what-counts-as-one-evaluation) show how much of the calculation MEP shares.
 
 [Mihai Oltean, *Multi Expression Programming: An In-Depth Description* (2006)](https://mepx.org/mep2006.pdf) · [Implementation](graphs.c)
 

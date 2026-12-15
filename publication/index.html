@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Which search finds a strategy first? | Investments.RO</title>
+<title>Which method evolves a qualifying strategy first? | Investments.RO</title>
 <meta name="description" content="Thirteen genetic programming methods compete with matched random generators on Pepperstone NAS100. Explore the research, source code and evidence.">
 <meta property="og:image" content="https://investments-ro.github.io/gp/cover.svg">
 <style>
@@ -39,8 +39,8 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 <div class="shell">
 <div class="intro">
 <div><small>Genetic programming &nbsp; / &nbsp; Market research</small>
-<h1>Which search<br>finds a strategy<br><span>first?</span></h1>
-<p>Thirteen generators race against their own random controls on NAS100. Which one finds a strategy first that still qualifies a year later?</p>
+<h1>How fast can<br>a strategy<br><span>evolve?</span></h1>
+<p>We give 13 generators 30 CPU seconds each on NAS100. Only new descendants that improve on their parents can qualify. Which results survive a later year?</p>
 <div class="links"><a class="button" href="#live">Follow the searches ↓</a><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Read the protocol ↗</a></div></div>
 <svg class="illustration" viewBox="0 0 660 462" aria-hidden="true"><image href="cover.svg" x="-730" y="-13" width="1440" height="626"/></svg>
 </div>
@@ -49,7 +49,7 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 </header>
 <main>
 <section id="live" aria-labelledby="live-heading">
-<div class="bar"><small>Live execution &nbsp; / &nbsp; Pepperstone NAS100</small><span class="pill" id="feed-status" role="status">Connecting to the study</span></div>
+<div class="bar"><small>Strict evolution &nbsp; / &nbsp; Pepperstone NAS100</small><span class="pill" id="feed-status" role="status">Connecting to the study</span></div>
 <h2 id="live-heading">Follow every completed search</h2>
 <div class="meter">
 <div class="bar"><strong id="run-count">Waiting for the first update</strong><b id="run-percent"></b></div>
@@ -58,7 +58,7 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 </div>
 <div class="live-panels">
 <article>
-<h3>Execution rankings</h3>
+<h3>Search results</h3>
 <div class="filters">
 <label>Budget<select id="live-budget"><option value="active">Follow active</option><option value="time">Equal time</option><option value="count">Equal count</option></select></label>
 <label>Inputs<select id="live-track"><option value="raw">Raw</option><option value="assisted">Assisted</option></select></label>
@@ -66,7 +66,7 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 </div>
 <p id="rank-caption">Rankings appear as searches finish.</p>
 <div class="stream-table" tabindex="0" role="region" aria-label="Live execution rankings" hidden>
-<table aria-describedby="rank-caption"><thead><tr><th scope="col">Method</th><th scope="col">Runs</th><th scope="col" id="rate-col">Outputs/CPU s</th><th scope="col" id="seconds-col">CPU s</th><th scope="col">Outputs</th></tr></thead><tbody id="rank-rows"></tbody></table>
+<table aria-describedby="rank-caption"><thead><tr><th scope="col">Method</th><th scope="col">Runs</th><th scope="col">Pass A+B</th><th scope="col" id="rate-col">Outputs/CPU s</th><th scope="col" id="seconds-col">CPU s</th><th scope="col">Outputs</th></tr></thead><tbody id="rank-rows"></tbody></table>
 </div>
 </article>
 <article><h3>Latest completions</h3>
@@ -74,10 +74,10 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 <ol id="recent-runs" tabindex="0" aria-label="Most recently completed searches"></ol>
 </article>
 </div>
-<p class="note">These rankings measure execution speed. The <a href="#results">discovery reports</a> show which first choices also qualified in the 2026 replay under normal and doubled costs.</p>
+<p class="note">Pass A+B counts the first qualifying programs across six conditions per search. A fresh random program faces the same financial thresholds and a pair of reference programs. The <a href="#results">discovery reports</a> show which first choices also qualified in the 2026 replay under normal and doubled costs.</p>
 </section>
 <section id="results"><small>01 &nbsp; / &nbsp; Results</small><h2>Which method gets there first?</h2>
-<p>Rising, falling or sideways. Low or high volatility. For each of six opening conditions we time the first qualifying strategy and check that same choice against 2026. A missed or failed discovery costs the full budget.</p>
+<p>Rising, falling or sideways. Low or high volatility. For each of six opening conditions we time the first eligible descendant. We replay that same choice in 2026. We had already seen this year in an earlier comparison, so the results are exploratory. A missed or failed discovery costs the full budget.</p>
 <p class="note">Each report separates confirmed discovery, computational speed and trading outcomes. Each method competes against a matched random search.</p>
 [[leaders]]
 <div class="grid">
@@ -86,8 +86,8 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 </div>
 <p class="note">Each report covers 2,080 searches and 10,000 paired bootstrap draws. The two budgets use the same seeds and market history.</p></section>
 <section class="columns"><div><small>02 &nbsp; / &nbsp; Experiment</small><h2>First choice.<br>Six market conditions.</h2><p>At 09:45 New York time we classify the opening move. Volatility is measured against the previous 20 valid openings. Once the first strategy qualifies for a condition, the search cannot replace it.</p><div class="links"><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Explore the selection rules ↗</a></div></div>
-<div><div class="flow"><small>2023 + 2024</small><h3>Evolve candidates</h3><p>Each program converts recent market information into a position between fully short and fully long. The search rotates its objective across the six regimes.</p></div>
-<div class="flow"><small>2025</small><h3>Lock the first hit per condition</h3><p>Require a profit after costs, drawdown of at most 15% and activity in at least 10% of the regime’s sessions. Repeat with doubled costs.</p></div>
+<div><div class="flow"><small>2023 + 2024</small><h3>Evolve candidates</h3><p>We charge for the 64 starting genomes and all restarts. Neither can qualify. A new descendant must reuse a parental calculation and improve net return minus drawdown by at least 0.25 percentage points over the stronger parent on A.</p></div>
+<div class="flow"><small>2025</small><h3>Lock the first hit per condition</h3><p>In each period we require 2% net return, a daily profit factor of 1.30 and Sharpe of 1.0. With double costs the thresholds are 1%, 1.10 and 0.5. Both scenarios cap drawdown at 8% and require at least 10% exposure in at least 10 sessions and 25% of the regime’s days.</p></div>
 <div class="flow"><small>2026 through December 11</small><h3>Confirm or charge the full budget</h3><p>Only the first qualifying program can earn credit for speed. It has to pass again at both cost levels.</p></div></div></section>
 <section id="methods"><small>03 &nbsp; / &nbsp; Method catalogue</small><h2>Thirteen ways to evolve a program</h2><p>Each design encodes decisions differently. Explore the mechanism, the implementation limits and its research source.</p>
 <div class="list">[[methods]]</div></section>
@@ -122,13 +122,13 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
     rows.sort((a,b) => (timed ? b.median_rate - a.median_rate : a.median_seconds - b.median_seconds)
       || a.method.localeCompare(b.method));
     const caption = timed ? 'Highest median outputs per CPU second first.' : 'Lowest median CPU time for 2,400 outputs first.';
-    el('rank-caption').textContent = budgetName[budget]+' · '+(rows.length ? caption+' All columns show medians except runs.' : 'No completed runs for this selection yet.');
+    el('rank-caption').textContent = budgetName[budget]+' · '+(rows.length ? caption+' Pass A+B counts qualifications per opportunity. Speed figures are medians.' : 'No completed runs for this selection yet.');
     el('rate-col').setAttribute('aria-sort',timed ? 'descending' : 'none');
     el('seconds-col').setAttribute('aria-sort',timed ? 'none' : 'ascending');
     const body = document.createDocumentFragment();
     for (const r of rows) {
       const tr = document.createElement('tr');
-      for (const text of [r.method,r.runs+' / '+r.total,format(r.median_rate,2),format(r.median_seconds,5),format(r.median_evals,1)])
+      for (const text of [r.method,r.runs+' / '+r.total,r.hits+' / '+(r.runs*6),format(r.median_rate,2),format(r.median_seconds,5),format(r.median_evals,1)])
         tr.append(make('td',text));
       body.append(tr);
     }
@@ -145,7 +145,7 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
       clock.dateTime = date.toISOString();
       line.append(make('strong',r.method+' · seed '+r.seed),clock);
       item.append(line,make('span',[budgetName[r.budget],r.track,r.mode === 'gp' ? 'genetic' : 'random'].join(' · ')),
-        make('div',format(r.evals,0)+' outputs · '+format(r.seconds,5)+' CPU s · '+format(r.rate,2)+' outputs/s'));
+        make('div',r.hits+'/6 pass A+B · '+format(r.evals,0)+' outputs · '+format(r.seconds,5)+' CPU s · '+format(r.rate,2)+' outputs/s'));
       items.append(item);
     }
     if (!runs.length) items.append(make('li','No completed searches yet.'));
@@ -174,7 +174,7 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
   }
   const archive = [[archive]];
   if (archive) {
-    el('live-heading').textContent = 'Final execution rankings';
+    el('live-heading').textContent = 'Final search results';
     display(archive);
     return;
   }

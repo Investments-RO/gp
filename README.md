@@ -8,13 +8,15 @@
   <a href="PROTOCOL.md#07-reproduce-the-experiment">Reproduce</a>
 </p>
 
-# Which generator gets there first?
+# How quickly can evolution improve on its parents?
 
-Give thirteen generators the same market history and **30 CPU seconds**. Which one finds a qualifying strategy fastest when the market opens lower and volatility is high? Does the same method win in a quiet, rising market?
+Give thirteen generators the same NAS100 history and **30 CPU seconds**. Can a descendant improve on both parents, keep losses under control and still qualify when trading costs double? Does the same method get there first on a quiet rise and a volatile decline?
 
-Every search faces six market conditions. Each has a companion generator drawing fresh random programs from the same starting distribution. If evolution adds value, it should reach a durable result earlier or more often than its random counterpart.
+Every search faces six market conditions. Each method competes against a control that draws fresh programs independently and must clear the same improvement threshold. Comparing them shows how much the method gains from inheritance.
 
 > [!IMPORTANT]
+> **Exploratory rerun.** The 2026 history was already examined before this stricter experiment. Replay shows whether the first qualifying choice survived that historical period. A genuinely new market period would be needed to establish future performance.
+>
 > [**Follow each completed search**](https://investments-ro.github.io/gp/#live) for per-run timings and sortable execution rankings. [**See discovery results by market condition**](https://investments-ro.github.io/gp/#results) for confirmation rates and the comparison with random generation. The [30-second report](https://investments-ro.github.io/gp/time/report.html#discovery) and the [2,400-output report](https://investments-ro.github.io/gp/count/report.html#discovery) open after all 2,080 selections in their respective groups have been replayed and the uncertainty intervals calculated.
 
 | **Pepperstone NAS100** | **40** paired seeds | **2,080** searches per budget | **4,160** searches in total |
@@ -25,7 +27,11 @@ We use Pepperstone NAS100 one-minute bid bars timestamped in UTC and align them 
 
 ## 01 What does evolution add?
 
-We time the **first** strategy that clears the historical requirements in each regime. Its choice is frozen. If it also passes in 2026, the clock reading counts. A missing strategy or failed confirmation costs the entire allowance. Lower average cost across six equally weighted regimes and all 40 starts is better.
+The clock starts before the first program exists. Each search builds a population of 64 valid genomes. These programs consume the budget but cannot earn discovery credit. After initialization, both arms reserve 10% of attempts in expectation for population refresh. Those attempts and repeated program fingerprints earn no credit.
+
+A genetic search can qualify only through a **new child that retains a calculation from at least one parent**. An active part of its program must match a parent's operator and operands. Sharing only a price input or a constant is insufficient. A matching calculation is evidence of reuse, although the same expression could also have arisen independently.
+
+On the 2023–24 history, subtract the largest peak-to-trough loss from the net return. The child must beat the stronger parent's score by at least **0.25 percentage points** in that market condition. If the stronger parent earned 6% with a 3% drawdown, its score is 3%. The child needs at least 3.25%, plus every quality requirement below.
 
 | Opening direction at 09:45 New York | Low volatility | High volatility |
 |:--|:--|:--|
@@ -33,7 +39,18 @@ We time the **first** strategy that clears the historical requirements in each r
 | Sideways | Flat · low | Flat · high |
 | Rising | Up · low | Up · high |
 
-An eligible program earns a positive net return, stays within 15% drawdown and trades on at least 10% of the regime's sessions. It must pass in 2023–24, repeat in 2025 and survive the 2026 replay. Both later periods also require a pass with doubled trading costs. The opening label uses only the first 15 minutes and the preceding twenty valid openings.
+The opening label uses only the first 15 minutes and the preceding twenty valid openings. For each condition, the program must meet the following standards **separately in 2023–24, 2025 and 2026**.
+
+| Requirement | Normal costs | Doubled costs |
+|:--|--:|--:|
+| Minimum cumulative net return | 2% | 1% |
+| Maximum drawdown | 8% | 8% |
+| Minimum daily profit factor | 1.30 | 1.10 |
+| Minimum annualized Sharpe within the condition | 1.0 | 0.5 |
+
+Both cost scenarios require exposure of at least 10% of equity in either direction on **at least 10 sessions and at least 25% of that condition's days**. Daily profit factor compares the sum of gains on winning days with the absolute sum of losses on losing days. The Sharpe requirement guards against highly variable daily returns.
+
+We freeze the first program that clears 2023–24 and 2025. If that same program qualifies on the 2026 replay, its discovery time counts. A missing program or failed replay costs the entire allowance. A lower average across the six equally weighted conditions and all 40 starts is better.
 
 [![The three chronological windows on Pepperstone NAS100](figures/protocol.svg)](PROTOCOL.md#02-the-three-windows)
 
@@ -42,20 +59,20 @@ A program makes one decision every 15 minutes. It can trade short, stay in cash 
 | Question | Comparison | What to look for |
 |:--|:--|:--|
 | Does inheritance help? | Evolution vs. its own random generator | A repeatable advantage after costs |
-| Do indicators help? | 16 raw inputs vs. the same inputs plus 16 indicators | Improvement on unseen dates |
-| Can good ideas survive friction? | Base costs vs. doubled costs | A positive result after higher costs |
+| Do indicators help? | 16 raw inputs vs. the same inputs plus 16 indicators | Changes in discovery time and confirmation rate |
+| Can good ideas survive friction? | Base costs vs. doubled costs | Meeting the stricter cost scenario in every window |
 | Does more speed buy better strategies? | Equal evaluation count vs. equal CPU time | How the ranking changes with the budget |
-| Did evolution find it? | Inherited offspring vs. fresh draws | How often the first confirmed hit came from parents |
+| Did the child improve? | New offspring vs. the better parent | At least 25 basis points of improvement in return minus drawdown |
 
 ## 02 Two ways to compete
 
 ### 2,400 outputs per search　 /　 Equal count
 
-The count budget allocates **4,992,000 scored outputs** across 2,080 searches. A single Multi Expression Programming chromosome supplies 24 outputs, so it consumes 24 opportunities. Repeated expressions still consume their share. The count score measures how many ideas a method needs to make a confirmed discovery.
+The count budget allocates **4,992,000 scored outputs** across 2,080 searches. Initialization uses 64 outputs for single-output methods. Multi Expression Programming scores 24 outputs per chromosome, so its first 64 genomes consume 1,536 outputs and leave 864. Each MEP candidate must improve on the best output of each parent for that condition. Repeated expressions still consume their share.
 
 ### 30 seconds per search　 /　 Equal time
 
-Every generator receives **30 process CPU seconds per search**, shared across all six conditions. Timing includes the qualification checks. Progress at 1, 5, 10, 20 and 30 seconds records how discovery unfolds. Raw inputs under this budget form the primary comparison. We also report unpenalized discovery times among successes and the number of programs evaluated per second.
+Every generator receives **30 process CPU seconds per search**, shared across all six conditions. Timing includes initialization, reference tournaments, novelty checks and historical qualification on 2023–24 and 2025. Progress at 1, 5, 10, 20 and 30 seconds records how discovery unfolds. Raw inputs under this budget form the primary comparison. We also report unpenalized discovery times among successes and the number of programs evaluated per second.
 
 [See the two Pepperstone NAS100 reports →](https://investments-ro.github.io/gp/#results)
 
@@ -75,7 +92,7 @@ Every generator receives **30 process CPU seconds per search**, shared across al
 
 ## 04 What would convince us?
 
-The method with the lowest average discovery cost is the numerical leader. To establish an advantage, it must clear the other twelve methods on the same track and its own random generator. The reports examine **1,274 discovery contrasts per budget** with 10,000 paired bootstrap draws. A result found before the first offspring exists is credited to initialization.
+The method with the lowest average discovery cost is the numerical leader. To establish an advantage, it must clear the other twelve methods on the same track and its own random generator. The reports examine **1,274 discovery contrasts per budget** with 10,000 paired bootstrap draws. If every search exhausts its allowance without a confirmed discovery, there is no winner.
 
 All 40 starts use the same NAS100 market history. Those repetitions estimate search variability. Historical confirmation cannot establish future profitability. Separate tables report execution speed, memory, market returns and risk.
 

@@ -116,9 +116,9 @@ static inline void step(Program *p,const double *f,double *v,double *mem) {
 }
 
 typedef struct {
-    double equity,units,peak,dd,cost,sum,sq,worst,month_open;
-    int trades,active;
-    bool touched;
+    double equity,units,peak,dd,cost,mean,m2,worst,month_open,day_open,gains,losses;
+    int trades,active,meaningful,days;
+    bool touched,exposed;
 } Account;
 
 static inline void mark(Account *a) {
@@ -134,6 +134,7 @@ static inline void trade(Account *a,double exposure,double mid,double next,doubl
     double paid=change*fee;
     if (change>1e-12) ++a->trades;
     a->touched |= target!=0;
+    a->exposed |= fabs(fraction)>=.10;
     a->equity-=paid;
     a->cost+=paid;
     mark(a);
@@ -149,15 +150,31 @@ static inline void trade(Account *a,double exposure,double mid,double next,doubl
     mark(a);
 }
 
-static void finish_day(Account *a,bool end) {
+static inline double finish_day(Account *a,bool end) {
     if (!(a->equity>0) || !isfinite(a->equity)) fail("Non-positive NAV");
+    double net=a->equity/a->day_open-1;
+    a->day_open=a->equity;
+    if (net>0) a->gains+=net;
+    else a->losses-=net;
+    double delta=net-a->mean;
+    a->mean+=delta/(++a->days);
+    a->m2+=delta*(net-a->mean);
     a->active+=a->touched;
+    a->meaningful+=a->exposed;
     a->touched=false;
+    a->exposed=false;
     if (end) {
         double ret=a->equity/a->month_open-1;
         if (ret<a->worst) a->worst=ret;
         a->month_open=a->equity;
     }
+    return net;
+}
+
+static inline Score account_score(const Account *a,int size) {
+    double sharpe=a->days>1 && a->m2>0 ? a->mean*sqrt(252.*(a->days-1)/a->m2) : NAN;
+    return (Score){a->equity-1,a->dd,sharpe,a->worst,a->cost,a->trades,a->active,size,
+                   a->gains,a->losses,a->meaningful};
 }
 
 void simulate(const Market *m,const Genome *g,int method,int count,Score *scores,Series *series,double cost,Conditional *conditions) {
@@ -166,7 +183,7 @@ void simulate(const Market *m,const Genome *g,int method,int count,Score *scores
     Account ac[OUTPUTS]={0};
     Account grouped[REGIMES][OUTPUTS];
     for (int k=0;k<count;++k) {
-        ac[k]=(Account){.equity=1,.peak=1,.month_open=1,.worst=1};
+        ac[k]=(Account){.equity=1,.peak=1,.month_open=1,.day_open=1,.worst=1};
         if (conditions) for (int j=0;j<REGIMES;++j) grouped[j][k]=ac[k];
     }
     int i=0;
@@ -175,8 +192,6 @@ void simulate(const Market *m,const Genome *g,int method,int count,Score *scores
         Account *part=conditions && id>=0 ? grouped[id] : NULL;
         if (method==SMCGP) p=g->p;
         memset(mem,0,p.n*sizeof(double));
-        double opening[OUTPUTS];
-        for (int k=0;k<count;++k) opening[k]=ac[k].equity;
         int first=i;
         for (;i<m->end[d];++i) {
             const Bar *b=&m->data[i];
@@ -193,24 +208,16 @@ void simulate(const Market *m,const Genome *g,int method,int count,Score *scores
             }
         }
         for (int k=0;k<count;++k) {
-            Account *a=&ac[k];
-            finish_day(a,d+1==m->days || m->date[d]/100!=m->date[d+1]/100);
+            double net=finish_day(&ac[k],d+1==m->days || m->date[d]/100!=m->date[d+1]/100);
             if (part) finish_day(&part[k],m->month_end[d]);
-            double net=a->equity/opening[k]-1;
-            a->sum+=net;
-            a->sq+=net*net;
             if (series) series[k].ret[d]=net;
         }
     }
     for (int k=0;k<count;++k) {
-        Account *a=&ac[k];
-        double avg=a->sum/m->days, var=(a->sq-avg*a->sum)/(m->days-1);
         int root=p.out[count==1 ? g->chosen : k];
-        scores[k]=(Score){a->equity-1,a->dd,var>0?avg*sqrt(252/var):NAN,a->worst,
-            a->cost,a->trades,a->active,method==SMCGP?p.n:live_size(&p,root)};
+        scores[k]=account_score(&ac[k],method==SMCGP?p.n:live_size(&p,root));
         if (conditions) for (int j=0;j<REGIMES;++j) {
-            Account *x=&grouped[j][k];
-            conditions[k].r[j]=(Score){x->equity-1,x->dd,NAN,x->worst,x->cost,x->trades,x->active,scores[k].size};
+            conditions[k].r[j]=account_score(&grouped[j][k],scores[k].size);
         }
     }
 }

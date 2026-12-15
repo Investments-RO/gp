@@ -44,13 +44,16 @@ def package(root):
     compact = StringIO()
     columns = ("track","budget","regime","condition","method","mode","seeds","unit","mean_cost",
                "hit_rate","confirmed_rate","inherited_rate","median_seconds_confirmed",
-               "median_evals_confirmed","saved_vs_random","random_lower","random_upper","faster_than_gp")
+               "median_evals_confirmed","saved_vs_random","random_lower","random_upper","faster_than_gp",
+               "opportunities","reached_b","hits","confirmed","mean_hit_cost","median_seconds_hit",
+               "median_evals_hit","mean_confirmation_penalty","median_improvement_hit","confirmed_given_hit")
     writer = csv.DictWriter(compact, fieldnames=columns)
     writer.writeheader()
     for row in csv.DictReader(StringIO(data["discovery-summary.csv"])):
         writer.writerow({key: row[key] if key in columns[:9] or not row[key] else format(float(row[key]),".7g")
                          for key in columns})
     data["discovery-summary.csv"] = compact.getvalue()
+    data["protocol"] = "strict-evolution"
     for name in ("summary.csv", "intervals.csv"):
         compact = StringIO()
         table = csv.writer(compact)
@@ -76,9 +79,25 @@ def leaders():
     with source.open(encoding="utf-8") as file:
         rows = [r for r in csv.DictReader(file) if r["track"] == "raw"]
     random = {(r["regime"], r["method"]): float(r["mean_cost"]) for r in rows if r["mode"] == "random"}
+    overview = []
+    pooled = sorted((r for r in rows if r["regime"] == "0" and r["mode"] == "gp"),
+                    key=lambda r: float(r["mean_cost"]))
+    for r in pooled:
+        a = float(r["median_seconds_hit"])
+        c = float(r["median_seconds_confirmed"])
+        valid = f"{a:.3f} s" if int(r["hits"]) else "n/a"
+        verified = f"{c:.3f} s" if int(r["confirmed"]) else "n/a"
+        overview.append(f'<tr><th scope="row">{escape(r["method"])}</th>'
+                        f'<td>{float(r["mean_cost"]):.3f} s</td><td>{r["hits"]}/{r["opportunities"]}</td>'
+                        f'<td>{valid}</td><td>{r["confirmed"]}/{r["opportunities"]}</td>'
+                        f'<td>{verified}</td><td>{random["0",r["method"]]:.3f} s</td></tr>')
     lines = []
     for k in range(7):
         group = [r for r in rows if r["regime"] == str(k) and r["mode"] == "gp"]
+        if not any(int(r["confirmed"]) for r in group):
+            lines.append(f'<tr><th scope="row">{escape(group[0]["condition"])}</th>'
+                         '<td colspan="7">No method confirmed a first discovery</td></tr>')
+            continue
         lowest = min(float(r["mean_cost"]) for r in group)
         for r in group:
             if float(r["mean_cost"]) - lowest > 1e-12:
@@ -88,13 +107,24 @@ def leaders():
             confirmed = float(r["confirmed_rate"])
             seconds = f'{1000*float(r["median_seconds_confirmed"]):,.2f} ms' if confirmed else "n/a"
             lines.append(f'<tr><th scope="row">{escape(r["condition"])}</th><td>{escape(r["method"])}</td>'
-                         f'<td>{lowest:.3f} s</td><td>{matched:.3f} s</td><td>{confirmed:.1%}</td>'
+                         f'<td>{lowest:.3f} s</td><td>{matched:.3f} s</td><td>{r["hits"]}/{r["opportunities"]}</td>'
+                         f'<td>{r["confirmed"]}/{r["opportunities"]}</td>'
                          f'<td>{seconds}</td><td>{"Supported" if supported else "Unresolved"}</td></tr>')
-    return f"""<div class="standings"><h3>Lowest discovery cost by opening condition</h3>
-    <p>Raw inputs · 30 CPU seconds · 40 paired starts. Lower cost is better. Each failure adds
-    30 seconds to the average in its condition. The random column shows the same method with evolution switched off.</p>
+    return f"""<div class="standings"><h3>How quickly does each method evolve a qualifying strategy?</h3>
+    <p>Raw inputs · 30 CPU seconds · 40 paired starts × 6 conditions. A confirmed discovery costs
+    the CPU time to find and validate it. A failure costs 30 seconds. Lower mean cost is better.
+    Random shows the cost for independent draws from the same representation.</p>
+    <div class="sheet" tabindex="0"><table><thead><tr><th>GP method</th><th>Mean cost</th>
+    <th>Pass A+B</th><th>Median if passed</th><th>Confirmed</th><th>Median if confirmed</th><th>Random</th>
+    </tr></thead><tbody>{''.join(overview)}</tbody></table></div>
+    <p class="note">A+B counts new descendants that improved on their parents and passed the 2023 to 2025
+    requirements. Confirmed counts those same first choices that passed both cost scenarios again in 2026.
+    Medians include successful searches only. Each method uses the same market history.</p></div>
+    <div class="standings"><h3>Lowest discovery cost by opening condition</h3>
+    <p>These are numerical leaders. Small differences in the ranking can arise by chance.
+    The historical period for confirmation had already been examined in an earlier study.</p>
     <div class="sheet" tabindex="0"><table><thead><tr><th>Market open</th><th>GP leader</th>
-    <th>Mean cost</th><th>Random</th><th>Confirmed</th><th>Median if confirmed</th><th>Lead</th>
+    <th>Mean cost</th><th>Random</th><th>Pass A+B</th><th>Confirmed</th><th>Median if confirmed</th><th>Lead</th>
     </tr></thead><tbody>{''.join(lines)}</tbody></table></div>
     <p class="note">A supported lead requires a lower cost than all 12 rival generators and the paired random control
     in the simultaneous 97.5% intervals. The median time uses confirmed discoveries only.
@@ -107,6 +137,8 @@ def panel(budget, archive):
     if not contents:
         return '<span class="pill">Awaiting results</span>', ""
     payload = json.loads(lzma.decompress(base64.b64decode(contents, validate=True)))
+    if payload.pop("protocol", None) != "strict-evolution":
+        return '<span class="pill">Awaiting strict results</span>', ""
     if budget == "count":
         archive.update(payload.pop("final"))
     if set(payload) != set(FILES):

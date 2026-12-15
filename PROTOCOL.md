@@ -1,8 +1,10 @@
 [Overview](README.md)　 / 　[Method catalogue](METHODS.md)　 / 　**Experimental protocol**　 / 　[Both Pepperstone reports](https://investments-ro.github.io/gp/#results)
 
-# How quickly can a search find an eligible strategy?
+# How quickly can evolution produce a better strategy?
 
-The primary question is how much processor time each implementation needs to find a strategy that meets a specified condition. A fast search can score many candidates and still take a long time to reach that target.
+The primary question is how long each implementation needs to produce a new strategy that retains part of a parent's program, improves on both parents and meets the financial thresholds for a given market condition.
+
+> **Exploratory rerun.** The 2026 sessions had already been examined before these stricter requirements were introduced. The rerun uses a fresh random stream and preserves the 40 paired seed identifiers, data boundaries and budgets. It can measure performance under the revised criteria on this history. A new random stream cannot make those market observations unseen again.
 
 **The primary measure is time to a confirmed first discovery.** Each run has one 30-second allowance shared across six conditions. A failed discovery costs the full allowance. The equal-count comparison measures outputs required to reach the same target. Execution speed and whole-market profitability are secondary.
 
@@ -23,7 +25,7 @@ The primary question is how much processor time each implementation needs to fin
 | Count budget | 2,400 scored outputs per search, fewer outputs to discovery is better |
 | Searches | 13 methods × 2 input tracks × 2 search modes × 40 seeds = 2,080 per budget, 4,160 total |
 
-**Read each comparison separately.** The raw track is the reference for execution speed. The assisted track adds indicators and has its own tables for each budget. Both tracks use precomputed features, so the timings exclude feature preparation. Each evolutionary method also faces a control that generates fresh programs in the same representation. Their speed difference captures the combined effect of reproduction, population management and the programs these operators produce.
+**Read each comparison separately.** The raw track under equal CPU time is the primary discovery comparison. The assisted track adds indicators and has its own tables for each budget. Both tracks use precomputed features, so the timings exclude feature preparation. Each evolutionary method also faces a control that draws fresh programs in the same representation. The control maintains a comparison population and uses the same reference selection and improvement rule.
 
 The two budgets use the same generator, seed identifiers and data. A count run and its corresponding time run share their initial search trajectory. They are dependent observations. Neither budget reranks the other.
 
@@ -33,7 +35,7 @@ The engine runs outside any live trading platform. It consumes no trading signal
 
 | Window | Market history | What the search can do |
 |:--|:--|:--|
-| A · Discovery | 2023 and 2024 | Generate candidates, simulate them by condition and select parents |
+| A · Discovery | 2023 and 2024 | Select references, require a new improved output and check both cost scenarios by condition |
 | B · Validation | 2025 | Lock the first A-eligible program passing normal and doubled dealing costs in each regime |
 | C · Confirmation | 2026 through December 11 | Replay the frozen first choices for discovery scoring at ordinary and doubled costs |
 
@@ -55,7 +57,7 @@ The 40 seeds reuse these sessions. For example, all 40 searches in the falling, 
 
 The coordinator requires 2,080 outcomes and their file fingerprints for a budget before its C process starts. The separate whole-market diagnostic uses its own shortlist. Its results cannot replace a failed discovery.
 
-Each window starts flat with wealth 1. Session memory resets before each trading day. Within the day, a stateful instruction may depend on earlier decisions. Genetic parent and replacement choices use A only. SMCGP rewiring on B and C follows the previously frozen program. Once a regime has a hit, validation stops for that regime. This saves CPU time for the rest of the common search. No validation score is a fitness input.
+Each window starts flat with wealth 1. Session memory resets before each trading day. Within the day, a stateful instruction may depend on earlier decisions. Genetic parent and replacement choices use A only. SMCGP rewiring on B and C follows the previously frozen program. Once a regime has a hit, the engine stops considering new candidates for that regime. Other conditions can still trigger validation replays. No validation score is a fitness input.
 
 ### Six opening conditions
 
@@ -65,11 +67,39 @@ Every eligible session keeps its opening label throughout the day. The first 20 
 
 ### The first eligible program
 
-Every attempt rotates the tournament objective across the six regimes with the starting offset set by the seed. All successful constructions are evaluated on A across every regime. For each unresolved condition the discovery rule requires positive net return, maximum drawdown of at most 15% and exposure in at least 10% of that condition's sessions. The program must pass all three criteria on A and again on B under both normal and doubled dealing costs.
+Every attempt rotates the tournament objective across the six regimes with the starting offset set by the seed. All successful constructions are evaluated on A across every regime. Each unresolved condition has its own first qualifying program.
 
-The first successful candidate is permanent. MEP's batch is scored together and ties are resolved by ascending gene index. The elapsed CPU time and cumulative number of evaluated outputs are recorded after both validation passes. Candidates completing validation after the 30-second limit cannot claim a timed hit. Each regime's first program must then pass the same criteria on C at both cost levels. A later program can never rescue an earlier failed choice. Multiple validations on B create selection pressure. C remains sealed to that search.
+1. **Pay for initialization.** The first 64 valid genomes establish the population in each arm. They consume the time or evaluation allowance. They cannot earn discovery credit. Once the population is full, a 10% refresh probability continues to apply to both arms. Refresh draws also consume budget without earning credit.
+2. **Choose two references.** Pareto tournaments select two programs from the current population. In GP they serve as parents for the variation operator. The matched random search maintains its own population and uses the references as a performance threshold while generating every program independently.
+3. **Require novelty.** A program fingerprint must be new within its search, including earlier initialization and refresh draws. Repeated outputs still consume the allowance. A new fingerprint establishes a structural distinction. Two different programs can still make the same decisions.
+4. **Check retention in the evolutionary arm.** A child must come from parent-based variation. At least one nonterminal subexpression reachable from its proposed output must match an operator and its operands on either parent's compiled instruction tape. An unused branch in the child, a common input or a shared constant cannot establish reuse. A match provides evidence of structural retention. It cannot prove how the expression arose. Independent random draws face the novelty and performance requirements without a parent-retention requirement.
+5. **Beat both references on A.** For the condition being evaluated, compute cumulative net return minus maximum drawdown at normal costs. Require the candidate's score to exceed the higher reference score by at least 0.0025, or 25 basis points. For MEP take the maximum score across all 24 outputs of each reference for that condition. The stronger of the two maxima sets the threshold.
 
-B is a selection sample. Performance on B is susceptible to selection bias, as discussed by [Cawley and Talbot](https://jmlr.org/papers/v11/cawley10a.html). These years are historical and have been used in other research. A separate forward period is necessary before claiming verified future performance.
+For example, a 6% net return and a 3% drawdown give the stronger reference a 3% score. A candidate earning 7% with a 4% drawdown ties that score, so it fails. Earning 7% with a 3.75% drawdown reaches 3.25% and satisfies the improvement requirement. The candidate must still meet every financial threshold.
+
+### Quality requirements in each window
+
+The following requirements apply separately on A, B and C for each condition. All limits are inclusive. Doubling costs doubles the spread and modeled execution allowance. Each window starts at unit wealth.
+
+| Requirement | Normal costs | Doubled costs |
+|:--|--:|--:|
+| Minimum cumulative net return | 2% | 1% |
+| Maximum drawdown | 8% | 8% |
+| Minimum daily profit factor | 1.30 | 1.10 |
+| Minimum annualized conditional Sharpe | 1.0 | 0.5 |
+| Minimum active sessions | 10 | 10 |
+| Minimum share of sessions active | 25% | 25% |
+| Minimum absolute exposure to count a session | 10% of equity | 10% of equity |
+
+**Daily profit factor** divides the sum of positive daily net returns by the absolute sum of negative daily net returns. It uses daily account changes after costs. With no losing days, a positive sum of gains is required. A flat account fails.
+
+**Conditional Sharpe** takes the mean daily net return over the sessions carrying the relevant label, divides by their sample standard deviation and multiplies by √252. Zero-return days within the condition remain in the sample. The cash rate is zero. A zero standard deviation leaves the statistic undefined and cannot establish a pass. Annualizing a conditional series is a scoring convention. It does not imply the condition occurs 252 times a year.
+
+**Activity** counts a day once if any decision reaches at least 10% of equity in absolute long or short exposure. Both day-count thresholds apply. The 31 falling, low-volatility sessions on C require at least 10 active days. The 46 falling, high-volatility sessions require at least 12.
+
+**First choice and replay.** Once a candidate passes A and both B scenarios, the search freezes it for that condition. MEP's batch is scored together and ties are resolved by ascending gene index. The elapsed CPU time and cumulative number of scored outputs are recorded after both validation passes. Candidates completing validation after the 30-second limit cannot claim a timed hit. The frozen program must then pass both C scenarios. A later program can never replace an earlier failed choice.
+
+Repeated checks on B can introduce [selection bias](https://jmlr.org/papers/v11/cawley10a.html). C remains inaccessible to the running search, but researchers have already seen the historical period. Confirmation refers to this replay only.
 
 ## 03 The workload
 
@@ -77,7 +107,7 @@ B is a selection sample. Performance on B is susceptible to selection bias, as d
 
 Each search runs in its own process. The CPU clock uses `CLOCK_PROCESS_CPUTIME_ID`. It charges processor time consumed by the process, including system calls. A second reading from `CLOCK_MONOTONIC` measures elapsed wall time, including periods when the worker waited for the processor. The two clocks answer different questions on a shared server.
 
-The measured loop generates candidates, checks the tape, simulates A, records fingerprints, screens eligible discoveries on B, maintains the whole-market shortlist and updates the population for evolutionary runs. Intermediate progress recording also consumes time. Loading files, sorting the final ledger, picking the separate whole-market finalist on B, replaying C and reporting fall outside the timed loop. The node and account-step counters measure A workloads only.
+The measured loop includes population initialization, reference tournaments, candidate generation, instruction and fingerprint checks, A simulations, checks of eligible candidates on B, the whole-market shortlist and population updates in both arms. Intermediate progress recording also consumes time. Loading files, picking the separate whole-market finalist on B, replaying C and reporting fall outside the timed loop. A failed C replay still incurs the full discovery penalty.
 
 The time budget ends at the first completed attempt reaching 30 CPU seconds. A candidate already in progress finishes its simulation. Throughput uses the **observed** CPU duration, including that final attempt. The count budget ends after exactly 2,400 scores. Invalid attempts use time but contribute no scores. A repeated expression still consumes a score. The progress log records the 1, 5, 10, 20 and 30 CPU-second milestones for timed searches.
 
@@ -89,10 +119,12 @@ One evaluation scores one output over **all decisions on A**. A single bar, a si
 |:--|--:|--:|
 | Scored outputs per valid chromosome | 1 | 24 |
 | Valid chromosomes | 2,400 | 100 |
-| Full account histories scored | 2,400 | 2,400 |
+| Outputs consumed by the first 64 valid genomes | 64 | 1,536 |
+| Outputs left after initialization | 2,336 | 864 |
+| Outputs scored on A | 2,400 | 2,400 |
 | Instruction tape executions per market decision across the search | 2,400 | 100 |
 
-MEP shares the calculation of intermediate values across its 24 outputs. Each output still maintains its own simulated account. The benchmark credits that sharing. The workload counter sums the number of executed tape nodes across all decisions and valid chromosomes, counting each shared calculation once. It measures operations in the interpreter. It cannot equate the cost of a comparison with that of a transcendental function or account for all work performed by the processor.
+MEP shares the calculation of intermediate values across its 24 outputs. Each output still maintains its own simulated account. A hit includes the entire batch in its count. Initialization uses 64% of MEP's count allowance and leaves 36 valid chromosomes for subsequent search. This is a material constraint when comparing representations. The fixed-time experiment complements the count comparison. Replaying a candidate at higher costs or on a later window consumes CPU time where applicable without creating a new output.
 
 ### From market observations to an order
 
@@ -151,15 +183,15 @@ The strategy holds no overnight position, so it incurs no overnight financing. F
 
 [The catalogue](METHODS.md) specifies how each program is constructed. Every successful construction produces a topologically ordered tape of at most 128 instructions. Boolean truth means positive. Division by a value with absolute magnitude at most 1e-10 returns zero. The log operator computes log(1 + |x|). Intermediate values are clipped to ±1,000,000. Lag and EMA start at zero each session. EMA uses an update weight of 0.125.
 
-**Search on A.** The evolving population holds 64 genomes. Subsequent offspring use two tournament-selected parents or fresh initialization with probability 0.10. A tournament first compares Pareto dominance on five objectives. Greater return and better worst calendar-month return are preferred, along with smaller maximum drawdown, lower cumulative trading costs and fewer active instructions. If neither candidate dominates, half of comparisons use the return-based ordering and the remaining half use a fair random draw. Replacement competes against the loser of a tournament.
+**Search on A.** Each arm maintains a population of 64 genomes. A tournament first compares Pareto dominance on five objectives. Greater return and better worst calendar-month return are preferred, along with smaller maximum drawdown, lower cumulative trading costs and fewer active instructions. If neither candidate dominates, half of comparisons use the return-based ordering and the remaining half use a fair random draw. Replacement competes against the loser of a tournament.
 
-Each paired control shares the generator's initial sequence of draws, then continues drawing directly from the same initializer for the full budget. Every MEP chromosome supplies 24 separately scored outputs with shared computation. Its highest-ranked output represents it in parent selection. Every output is eligible for the shortlist. At equal count this allows 100 MEP chromosomes. A duplicate consumes one evaluation. A construction rejected before scoring is counted as an invalid attempt and consumes CPU time. Neither early losses nor apparent convergence stop a search.
+The paired control uses the same initializer as its corresponding GP method. Its tournament-selected references set the hurdle for a fresh draw. They never supply material for its next program. Matching the population size, tournament procedure, refresh exclusions and novelty rule keeps this comparison focused on inheritance. The evolving populations can diverge, so the two reference pairs can differ. An invalid construction consumes CPU time. A duplicate consumes both CPU time and an evaluation. Neither early losses nor apparent convergence stop a search.
 
 ### Supplementary whole-market diagnostic
 
-On A, retain up to twenty profitable programs with drawdown at most 15% and exposure on at least 10% of sessions. Rank by net return, then lower drawdown, smaller size and lower cumulative cost. Collapse duplicate syntax and exact matches on net return, drawdown, costs, fill count and worst month, preferring the simpler expression.
+This diagnostic uses all sessions together. It applies the [normal-cost requirements](#quality-requirements-in-each-window) on A and B only, with the full window as the denominator for activity and daily statistics. The shortlist is separate from the first improved child chosen for each market condition. On A retain up to twenty eligible programs. Rank by net return, then lower drawdown, smaller size and lower cumulative cost. Collapse duplicate syntax and exact matches on net return, drawdown, costs, fill count and worst month, preferring the simpler expression.
 
-**Choice on B.** The same eligibility thresholds and ordering apply. The selected program, training score, validation score and run counters are sealed. If the shortlist is empty or no candidate passes B, the run holds cash on C. The 15% criterion is a historical selection rule. A strategy may lose more on C. Such losses stay in the results.
+**Choice on B.** The same normal-cost requirements and ordering apply. The selected program, training score, validation score and run counters are sealed. If the shortlist is empty or no candidate passes B, the run holds cash on C. The 8% drawdown limit screens historical candidates. A strategy can lose more during C. All such outcomes stay in the diagnostic, including the doubled-cost replay.
 
 ## 06 Evidence and uncertainty
 
@@ -169,7 +201,7 @@ For each regime a confirmed first hit costs the elapsed CPU time until validatio
 
 The primary table is the raw track under equal CPU time. [Discovery inference](discovery.py) resamples the 40 paired seeds 10,000 times, preserving all six outcomes together. Within each budget the maximum absolute standardized contrast yields simultaneous 97.5% intervals over 2 tracks × 7 scopes (six regimes plus pooled) × 91 comparisons (78 GP pairs and 13 matched controls). A positive interval means the first method saves time or evaluations. A supported overall winner must clear all 12 competitors and its matched random generator. An unresolved comparison leaves a numerical ranking only.
 
-The inherited column measures the fraction of all run-condition pairs confirmed through a program constructed from parents. A random initial draw, including one in a GP run, can win the race before evolution starts. Matched random controls help distinguish this initialization effect from improvements due to reproduction. The discovery, execution and return interval families have separate error allowances. Only discovery is the primary inference.
+Only a novel child meeting both retention and improvement requirements can earn a GP discovery. The matched random arm measures how often independent generation clears the corresponding score and quality thresholds by chance. If all searches receive the full penalty, the comparison has no winner. The discovery, execution and return interval families have separate error allowances. Only discovery is the primary inference.
 
 ### Secondary comparison of execution speed
 
@@ -200,8 +232,8 @@ The fastest median identifies the numerical leader. To establish a unique speed 
 | Output count | Number of full strategy histories scored on A, including repeated expressions |
 | Invalid attempts | Constructions rejected before scoring, divided by all construction attempts for a rate |
 | Distinct outputs | Number of distinct structural fingerprints. SMCGP fingerprints include its modification rules. Distinct structures may still emit identical trades. |
-| Program instructions | Sum of tape length × A decision rows over valid chromosomes. MEP shares the tape across 24 accounts. |
-| Account steps | Scored output count × A decision rows, including idle positions |
+| Program instructions | Sum of tape length × A decision rows over valid chromosomes at normal costs. MEP shares the tape across 24 accounts. |
+| Account steps | Scored output count × A decision rows at normal costs, including idle positions |
 | Wall time | Elapsed duration of the search loop on a monotonic clock |
 | Peak resident memory | Linux process high-water mark, sampled with `getrusage(RUSAGE_SELF)` immediately after search, before fingerprint sorting and B selection |
 | Decision latency | CPU nanoseconds per decision over five passes through the selected program on C, excluding account calculations and conditional on selection |
@@ -218,18 +250,16 @@ An implementation can score many repeated programs rapidly. Reading throughput a
 
 Use a little-endian Linux x86-64 server with GCC, GNU Make, OpenSSL development headers, timezone data, Python 3.12 and NumPy 2.2.6. Run from the repository root with a dedicated work directory. The reference run uses 40 parallel single-process workers on an Intel Xeon Gold 5412U. Adjust the worker count to the available resources.
 
-Supply a chronological Pepperstone NAS100 minute archive named `nas100.csv`. The required first line is `timestamp,open,high,low,close,ticks,spread`. Each timestamp is a UTC Unix time in seconds at the start of the minute. The four price fields describe the bid. The final fields hold the tick count and spread in absolute price units. The spread must already reflect the instrument's price scale. The reference CSV has MD5 `aee5b5d075b659f3cc921938761a2604`. Broker quotes are excluded from the public repository.
+Supply a chronological Pepperstone NAS100 minute archive at `run/nas100.csv`. The required first line is `timestamp,open,high,low,close,ticks,spread`. Each timestamp is a UTC Unix time in seconds at the start of the minute. The four price fields describe the bid. The final fields hold the tick count and spread in absolute price units. The spread must already reflect the instrument's price scale. The reference CSV has MD5 `aee5b5d075b659f3cc921938761a2604`. Broker quotes are excluded from the public repository.
 
 ```text
-python3 -m venv .venv
-.venv/bin/python -m pip install numpy==2.2.6
 make
-.venv/bin/python -B -u run.py run --workers 40 --prices nas100.csv
+python3 -B -u run.py evolution --workers 40 --prices run/nas100.csv
 ```
 
-The runner reads the supplied price archive. It reuses completed selections on restart and rejects a different source or execution manifest. Interrupted searches without a frozen decision restart from the same seed. A time-limited rerun can complete a different number of evaluations.
+The runner reads the supplied price archive and keeps the strict rerun in a separate `evolution/` directory. It reuses completed selections on restart and rejects a different source or execution manifest. Interrupted searches without a frozen decision restart from the same seed. A time-limited rerun can complete a different number of evaluations.
 
-The [live feed](publication/live.py) runs separately with `python3 -B publication/live.py run --port 18763` behind a streaming proxy. It reads completed search counters once their selection file is sealed. Each completion emits a server-sent event containing fresh medians and the 30 latest searches. Once a report is public, sending `SIGUSR1` to the feed tells open pages to retrieve the published results. The final page embeds the completed snapshot and no longer requires a running server.
+The [live feed](publication/live.py) runs separately with `python3 -B publication/live.py evolution --port 18763` behind a streaming proxy. It reads completed search counters once their selection file is sealed. Each completion emits a server-sent event containing fresh medians and the 30 latest searches. Once a report is public, sending `SIGUSR1` to the feed tells open pages to retrieve the published results. The final page embeds the completed snapshot and no longer requires a running server.
 
 The time comparison allocates **17 CPU hours and 20 minutes** across 2,080 searches before final attempt overruns. With 40 workers this takes 26 minutes at full availability. The count comparison evaluates **4,992,000 outputs** across its 2,080 searches. Input preparation, whole-market selection, C replay and inference take additional time.
 

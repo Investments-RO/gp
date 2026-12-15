@@ -24,6 +24,8 @@ typedef struct {
 typedef struct {
     double net,dd,sharpe,worst,cost;
     int trades,active,size;
+    double gains,losses;
+    int meaningful;
 } Score;
 typedef struct { Score r[REGIMES]; } Conditional;
 typedef struct {

@@ -16,7 +16,8 @@ MODES = ("gp", "random")
 KEYS = [(t, r, m, mode) for t in TRACKS for r in range(len(SCOPES))
         for mode in MODES for m in METHODS]
 INDEX = {key: i for i, key in enumerate(KEYS)}
-FIELDS = ("hit", "confirmed", "seconds", "evals", "attempts", "a", "b", "b_stress", "c", "c_stress", "inherited")
+FIELDS = ("hit", "confirmed", "seconds", "evals", "attempts", "a", "b", "b_stress", "c", "c_stress",
+          "inherited", "improvement")
 
 
 def load(root, budget, seeds):
@@ -35,6 +36,13 @@ def load(root, budget, seeds):
                 values[name][idx] = float(row[name])
             if values["hit"][idx] not in (0, 1) or values["confirmed"][idx] not in (0, 1):
                 raise ValueError(f"Invalid decision flag {idx}")
+            if values["hit"][idx]:
+                if values["inherited"][idx] != int(row["mode"] == "gp"):
+                    raise ValueError(f"Invalid discovery origin {idx}")
+                if values["evals"][idx] <= 64 * (24 if row["method"] == "MEP" else 1):
+                    raise ValueError(f"Discovery during initialization {idx}")
+                if values["improvement"][idx] < 0.0025:
+                    raise ValueError(f"Insufficient improvement over reference programs {idx}")
     if not all(np.isfinite(v).all() for v in values.values()):
         raise ValueError("Missing or non-finite discovery observation")
     hit = values["hit"] == 1
@@ -70,12 +78,18 @@ def summarize(values, budget):
         hit, confirmed = x["hit"] == 1, x["confirmed"] == 1
         measurement = x["seconds" if budget == "time" else "evals"]
         cost = np.where(confirmed, np.minimum(measurement, cap), cap)
+        hit_cost = np.where(hit, np.minimum(measurement, cap), cap)
+        reached_b = x["attempts"] > 0
         per_seed = cost.mean(axis=0)
         scores.append(per_seed)
         rec = dict(track=track, budget=budget, regime=regime, condition=SCOPES[regime],
                    method=method, mode=mode, seeds=per_seed.size, opportunities=hit.size,
                    unit=unit, cap=cap, mean_cost=per_seed.mean(), hits=int(hit.sum()),
                    hit_rate=hit.mean(), confirmed=int(confirmed.sum()), confirmed_rate=confirmed.mean(),
+                   reached_b=int(reached_b.sum()), reached_b_rate=reached_b.mean(),
+                   hit_given_validation=hit.sum() / reached_b.sum() if reached_b.any() else np.nan,
+                   confirmed_given_hit=confirmed.sum() / hit.sum() if hit.any() else np.nan,
+                   mean_hit_cost=hit_cost.mean(), mean_confirmation_penalty=(cost - hit_cost).mean(),
                    inherited_rate=np.mean(confirmed & (x["inherited"]==1)),
                    failed_confirmation=int(hit.sum() - confirmed.sum()),
                    mean_validation_trials=x["attempts"].mean())
@@ -84,7 +98,7 @@ def summarize(values, budget):
                 selected = x[key][mask]
                 rec[f"median_{key}_{event}"] = np.median(selected) if selected.size else np.nan
                 rec[f"mean_{key}_{event}"] = selected.mean() if selected.size else np.nan
-        for key in ("a", "b", "b_stress", "c", "c_stress"):
+        for key in ("a", "b", "b_stress", "c", "c_stress", "improvement"):
             rec[f"median_{key}_hit"] = np.median(x[key][hit]) if hit.any() else np.nan
         records.append(rec)
     return records, np.array(scores)
@@ -131,13 +145,13 @@ def annotate(records, bands):
 
 
 def label(row, key):
-    return f"{100 * row[key]:.1f}%"
+    return f"{100 * row[key]:.1f}%" if np.isfinite(row[key]) else "n/a"
 
 
 def outcome(records, order):
     top = records[order[0]]
     if not any(records[i]["confirmed"] for i in order):
-        return "No confirmed first discoveries"
+        return "No GP confirmations in C · no discovery leader"
     tied = sum(abs(records[i]["mean_cost"] - top["mean_cost"]) <= 1e-12 for i in order)
     if tied > 1:
         return f"{tied} methods share the lowest cost"
@@ -147,20 +161,27 @@ def outcome(records, order):
 
 
 def results_table(records, order, bands, unit, digits, pooled):
-    columns = ["GP method", f"Mean cost · {unit}", "A+B hit", "Confirmed", "Inherited", "Hit s",
-               "Confirmed s", "Confirmed outputs", "Random cost", "Ahead of"]
+    columns = ["GP method", f"Mean cost · {unit}", "Reached B", "A+B hit", "Confirmed", "C given hit",
+               "Hit s", "Hit outputs", "Confirmed s", "Confirmed outputs", "Mean hit cost", "C penalty",
+               "Random cost", "Ahead of"]
+    unique_lead = records[order[0]]["mean_cost"] + 1e-12 < records[order[1]]["mean_cost"]
     if pooled:
         columns.extend(["Lead over row · 97.5%", "GP vs random · 97.5%"])
     rows = []
     for i in order:
         row = records[i]
-        cells = [row["method"], number(row["mean_cost"], digits), label(row, "hit_rate"),
-                 label(row, "confirmed_rate"), label(row,"inherited_rate"), number(row["median_seconds_hit"], 3),
-                 number(row["median_seconds_confirmed"], 3),
-                 number(row["median_evals_confirmed"], 1), number(records[control(i)]["mean_cost"], digits),
+        cells = [row["method"], number(row["mean_cost"], digits), label(row, "reached_b_rate"),
+                 label(row, "hit_rate"), label(row, "confirmed_rate"), label(row, "confirmed_given_hit"),
+                 number(row["median_seconds_hit"], 3), number(row["median_evals_hit"], 1),
+                 number(row["median_seconds_confirmed"], 3), number(row["median_evals_confirmed"], 1),
+                 number(row["mean_hit_cost"], digits), number(row["mean_confirmation_penalty"], digits),
+                 number(records[control(i)]["mean_cost"], digits),
                  f"{row['faster_than_gp']} / 12"]
         if pooled:
-            for pair in ((order[0], i), (i, control(i))):
+            for position, pair in enumerate(((order[0], i), (i, control(i)))):
+                if position == 0 and not unique_lead:
+                    cells.append("n/a")
+                    continue
                 if pair[0] == pair[1]:
                     cells.append("reference")
                     continue
@@ -216,14 +237,29 @@ def render(records, bands, budget, contrasts):
         <h3>By market condition · {track} inputs</h3>
         {''.join(panels)}""")
     return f"""<section id="discovery">
-    <small>Primary comparison / first discovery</small>
-    <h2>How much search does a <em>confirmed result</em> take?</h2>
+    <small>First discovery / exploratory reanalysis</small>
+    <h2>How quickly does evolution produce a <em>qualifying strategy</em>?</h2>
     <p>Each run shares one allowance of {cap} across six combinations of direction and volatility.
-    We keep the first candidate in each condition that passes discovery on 2023 and 2024 data
-    and validation in 2025. Only that candidate can earn confirmation in the 2026 replay.
-    A later candidate cannot replace a failed first choice. A candidate needs positive net
-    profit, drawdown of at most 15% and exposure on at least 10% of the regime's sessions.
-    All three rules must also hold under doubled costs on B and C.</p>
+    After the first 64 genomes, GP candidates must be previously unseen outputs derived from parents.
+    An active operator with its arguments must match a subexpression on at least one parent tape.
+    Initialization and fresh restarts cannot qualify. The clock includes both. For MEP the comparison
+    uses the strongest of all outputs on each parent in that condition. On A, net return minus maximum drawdown must
+    exceed the higher parental score by at least 25 basis points. A matched random control draws
+    fresh programs after the same initialization and applies the same novelty and improvement rules
+    against two reference programs selected by the same tournaments.</p>
+    <p>For each condition we freeze the first candidate passing A (2023 and 2024) and B (2025).
+    Only this candidate enters C (2026), even if confirmation fails. Thresholds were fixed before this
+    run. Earlier work examined 2026, so this is an exploratory historical reanalysis.</p>
+    <h3>Requirements on A, B and C separately</h3>
+    {table(["Measure", "Base costs", "Doubled costs"], [
+        ["Minimum net return", "2%", "1%"],
+        ["Maximum drawdown ceiling", "8%", "8%"],
+        ["Minimum daily profit factor", "1.30", "1.10"],
+        ["Minimum annualized daily Sharpe", "1.0", "0.5"],
+        ["Minimum active sessions", "25% and at least 10", "25% and at least 10"]])}
+    <p>An active session requires absolute exposure of at least 10% of equity at least once.
+    Daily profit factor divides total positive daily net returns by the absolute sum of negative daily
+    returns. A loss-free sample must have positive gains. Each metric uses only sessions in the condition.</p>
     <p>Each session is classified at 09:45 New York time using its opening 15-minute move
     and realized volatility relative to the preceding 20 valid openings. This labels the opening
     market condition, without observing the rest of the session.</p>
@@ -236,16 +272,20 @@ def render(records, bands, budget, contrasts):
     validation, capped at the allowance. Missing hits and failed confirmations cost the full allowance.
     We average the six charges within each seed, then average the {seeds} seed scores. MEP records
     all 24 outputs in the batch that produced the first hit.</p>
-    <p>Hit and confirmation rates use all {seeds} runs per condition or {opportunities:,} run-condition pairs in the
-    combined table. Hit seconds are the median CPU time among A+B hits. Confirmed seconds and
-    outputs are medians among successes confirmed on C. Random cost uses fresh programs from the
-    same representation. Inherited shows the percentage of all opportunities confirmed with
-    offspring, excluding initial draws and fresh restarts. “Ahead of” counts GP rivals with a supported difference.</p>
+    <p>Reached B, A+B hit and confirmed rates use all {seeds} runs per condition or {opportunities:,}
+    run-condition pairs in the combined table. Reached B counts opportunities with a validation trial.
+    C given hit measures confirmation among A+B hits. Hit seconds and output counts are medians
+    for every first A+B hit, including later failures. Confirmed columns restrict those same search
+    measurements to candidates that survived C. Empty subsets display n/a.</p>
+    <p>Mean hit cost charges the full allowance only for missing A+B hits. The C penalty is the
+    average extra charge caused by failed confirmations. Their sum gives mean cost in {unit}.
+    Random cost applies the same charges. “Ahead of” counts GP rivals with a supported difference.</p>
     <nav class="links"><a href="#discovery-raw">Raw inputs</a><a href="#discovery-assisted">Assisted inputs</a>
     <a href="#discovery-evidence">Reading the intervals</a></nav>
     {''.join(sections)}
     <h3 id="discovery-evidence">How certain is the discovery ranking?</h3>
     <p>The first interval measures the cost saved by the lowest-cost GP relative to that row.
+    Tied lowest costs leave this comparison undefined.
     The second measures the row’s saving relative to its matched random control. Both use {unit}.
     Positive bounds favor the first method. A band containing zero or lacking measurable
     variation leaves the comparison unresolved.</p>

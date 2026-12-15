@@ -28,11 +28,14 @@ TOTAL = len(JOBS) * len(BUDGETS)
 
 def progress(path):
     with path.open("rb") as file:
-        final = file.readlines()[-1].split(b",", 3)
+        final = file.readlines()[-1].split(b",")
     seconds, evaluations = float(final[1]), int(final[2])
     if not math.isfinite(seconds) or seconds <= 0 or evaluations < 0:
         raise ValueError("Invalid completed search counters")
-    return seconds, evaluations
+    hits = int(final[7])
+    if not 0 <= hits <= 6:
+        raise ValueError("Invalid qualification count")
+    return seconds, evaluations, hits
 
 
 class Feed:
@@ -49,7 +52,7 @@ class Feed:
                         self.samples[key] = []
                         self.rows[key] = dict(budget=budget, track=track, method=method, mode=mode,
                                               runs=0, total=SEEDS, median_rate=0., median_seconds=0.,
-                                              median_evals=0.)
+                                              median_evals=0., hits=0)
         self.recent = deque(maxlen=30)
         self.events = deque(maxlen=512)
         self.condition = Condition()
@@ -84,7 +87,7 @@ class Feed:
         for stamp, budget, name in sorted(pending):
             path = (self.root / budget / "jobs" / name).with_suffix(".progress")
             try:
-                seconds, evaluations = progress(path)
+                seconds, evaluations, hits = progress(path)
             except (OSError, ValueError, IndexError):
                 continue
             track, method, mode, seed = JOBS[name]
@@ -92,12 +95,13 @@ class Feed:
             rate = evaluations / seconds
             sample = self.samples[key]
             sample.append((rate, seconds, evaluations))
+            self.rows[key]["hits"] += hits
             self.rows[key].update(runs=len(sample), median_rate=median(x[0] for x in sample),
                                   median_seconds=median(x[1] for x in sample),
                                   median_evals=float(median(x[2] for x in sample)))
             self.recent.appendleft(dict(at=stamp // 1_000_000_000, budget=budget, track=track,
                                         method=method, mode=mode, seed=seed, seconds=seconds,
-                                        evals=evaluations, rate=rate))
+                                        evals=evaluations, rate=rate, hits=hits))
             self.seen.add((budget, name))
             yield budget
 

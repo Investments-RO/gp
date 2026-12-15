@@ -8,12 +8,14 @@
 enum { POP=64, FINAL=20, COUNT=2400, SECONDS=30 };
 typedef struct { unsigned char bytes[16]; } Digest;
 typedef struct { Genome g; Score score; Digest fingerprint; Conditional conditions; } Candidate;
+typedef struct { Candidate item; Digest nodes[LIMIT]; double strongest[REGIMES]; } Parent;
 typedef struct {
     Genome g;
     double seconds;
     uint64_t evals,attempts;
     bool inherited;
-    Score train,validation,stress;
+    double improvement;
+    Score train,train_stress,validation,stress;
 } Arrival;
 typedef struct {
     int method,assisted,random,seed,timed;
@@ -29,18 +31,52 @@ typedef struct {
 static const char *methods[METHODS]={"Tree GP","STGP","LGP","MEP","GEP","CGP","PDGP","GE",
     "TAG3P","PushGP","GSGP","Meta-GP","SMCGP"};
 static Market a,b,c;
-static Candidate pool[POP], finalists[FINAL];
+static Parent pool[POP];
+static Candidate finalists[FINAL];
 static int nf,np;
-static Digest *seen;
+typedef struct { Digest key; bool occupied; } Entry;
+static Entry *seen;
 static size_t capacity;
 
 static int compare(const void *p,const void *q) {
     return memcmp(p,q,sizeof(Digest));
 }
 
-static void record(Decision *d,const Genome *g,Digest *ids) {
+static Entry *slot_for(Digest key) {
+    uint64_t hash;
+    memcpy(&hash,key.bytes,sizeof hash);
+    size_t i=hash&(capacity-1);
+    while (seen[i].occupied && compare(&key,&seen[i].key)) i=(i+1)&(capacity-1);
+    return &seen[i];
+}
+
+static bool remember(Decision *d,Digest key) {
+    if (2*d->distinct>=capacity) {
+        size_t old_capacity=capacity;
+        Entry *old=seen;
+        capacity=capacity ? 2*capacity : 4096;
+        seen=calloc(capacity,sizeof *seen);
+        if (!seen) fail("Cannot grow diversity ledger");
+        for (size_t i=0;i<old_capacity;++i) if (old[i].occupied) *slot_for(old[i].key)=old[i];
+        free(old);
+    }
+    Entry *entry=slot_for(key);
+    if (entry->occupied) return false;
+    *entry=(Entry){key,true};
+    ++d->distinct;
+    return true;
+}
+
+static bool contains(const Parent *parent,const Digest *id) {
+    for (int i=0;i<parent->item.g.p.n;++i)
+        if (!compare(id,&parent->nodes[i])) return true;
+    return false;
+}
+
+static void record(Decision *d,const Genome *g,Digest *ids,Digest *nodes,bool *qualifies,
+                   const Parent *left,const Parent *right) {
     const Program *p=&g->p;
-    Digest nodes[LIMIT];
+    bool reused[LIMIT]={false};
     for (int i=0;i<p->n;++i) {
         Node x=p->node[i];
         MD5_CTX ctx;
@@ -53,22 +89,31 @@ static void record(Decision *d,const Genome *g,Digest *ids) {
             if (arity(x.op)>2) MD5_Update(&ctx,&nodes[x.c],sizeof(Digest));
         }
         MD5_Final(nodes[i].bytes,&ctx);
-    }
-    if (d->evals+p->count>capacity) {
-        capacity=capacity ? 2*capacity : 4096;
-        Digest *grown=realloc(seen,capacity*sizeof *seen);
-        if (!grown) fail("Cannot grow diversity ledger");
-        seen=grown;
+        if (left && !d->random && x.op>CONST) {
+            reused[i]=reused[x.a] || (arity(x.op)>1 && reused[x.b]) || (arity(x.op)>2 && reused[x.c]) ||
+                contains(left,&nodes[i]) || contains(right,&nodes[i]);
+        }
     }
     for (int j=0;j<p->count;++j) {
         ids[j]=nodes[p->out[j]];
         if (d->method==SMCGP) MD5((const unsigned char*)g->gene,g->len*sizeof(uint16_t),ids[j].bytes);
-        seen[d->evals++]=ids[j];
+        bool novel=remember(d,ids[j]);
+        qualifies[j]=novel && left && (d->random || reused[p->out[j]]);
+        ++d->evals;
     }
 }
 
+static double quality(Score s) {
+    return s.net-s.dd;
+}
+
+static bool gate(Score s,int days,bool stress) {
+    return s.net>=(stress?.01:.02) && s.dd<=.08 && s.meaningful>=10 && 4*s.meaningful>=days &&
+        s.gains>0 && s.gains>=(stress?1.10:1.30)*s.losses && isfinite(s.sharpe) && s.sharpe>=(stress?.5:1.);
+}
+
 static bool eligible(Score s,int days) {
-    return s.net>0 && s.dd<=.15 && 10*s.active>=days;
+    return gate(s,days,false);
 }
 
 static bool ahead(Score s,Score other) {
@@ -91,7 +136,7 @@ static bool prefer(Score x,Score y,Rng *r) {
 
 static int choose(Rng *r,bool best,int goal) {
     int i=rnd(r,np),j=rnd(r,np);
-    return prefer(pool[i].conditions.r[goal],pool[j].conditions.r[goal],r)==best ? i : j;
+    return prefer(pool[i].item.conditions.r[goal],pool[j].item.conditions.r[goal],r)==best ? i : j;
 }
 
 static void archive(Decision *d,const Genome *g,int k,Score s,const Digest *id,double elapsed) {
@@ -124,14 +169,30 @@ static double wall(void) {
     return t.tv_sec+1e-9*t.tv_nsec;
 }
 
-static void discover(Decision *d,const Genome *g,const Conditional *train,double start,bool inherited) {
-    bool pending=false;
+static void discover(Decision *d,const Genome *g,const Conditional *train,double start,
+                     const bool *qualifies,const Parent *left,const Parent *right) {
+    if (!left) return;
+    bool pending=false,pass[REGIMES][OUTPUTS]={{false}};
     int n=g->p.count;
-    for (int j=0;j<REGIMES;++j) if (!d->first[j].evals)
-        for (int k=0;k<n;++k) if (eligible(train[k].r[j],a.sessions[j])) pending=true;
+    double baseline[REGIMES];
+    for (int j=0;j<REGIMES;++j) if (!d->first[j].evals) {
+        baseline[j]=fmax(left->strongest[j],right->strongest[j]);
+        for (int k=0;k<n;++k) if (qualifies[k] && eligible(train[k].r[j],a.sessions[j]) &&
+                quality(train[k].r[j])-baseline[j]>=.0025) {
+            pass[j][k]=true;
+            pending=true;
+        }
+    }
     if (!pending) return;
-    Conditional validation[OUTPUTS],stress[OUTPUTS];
+    Conditional train_stress[OUTPUTS],validation[OUTPUTS],stress[OUTPUTS];
     Score all[OUTPUTS];
+    simulate(&a,g,d->method,n,all,NULL,2,train_stress);
+    pending=false;
+    for (int j=0;j<REGIMES;++j) for (int k=0;k<n;++k) if (pass[j][k]) {
+        pass[j][k]=gate(train_stress[k].r[j],a.sessions[j],true);
+        pending|=pass[j][k];
+    }
+    if (!pending) return;
     simulate(&b,g,d->method,n,all,NULL,1,validation);
     simulate(&b,g,d->method,n,all,NULL,2,stress);
     double elapsed=cpu()-start;
@@ -140,15 +201,17 @@ static void discover(Decision *d,const Genome *g,const Conditional *train,double
         Arrival *x=&d->first[j];
         if (x->evals) continue;
         for (int k=0;k<n;++k) {
-            if (!eligible(train[k].r[j],a.sessions[j])) continue;
+            if (!pass[j][k]) continue;
             ++x->attempts;
-            if (!eligible(validation[k].r[j],b.sessions[j]) || !eligible(stress[k].r[j],b.sessions[j])) continue;
+            if (!eligible(validation[k].r[j],b.sessions[j]) || !gate(stress[k].r[j],b.sessions[j],true)) continue;
             x->g=*g;
             x->g.chosen=k;
             x->seconds=elapsed;
             x->evals=d->evals;
-            x->inherited=inherited;
+            x->inherited=!d->random;
+            x->improvement=quality(train[k].r[j])-baseline[j];
             x->train=train[k].r[j];
+            x->train_stress=train_stress[k].r[j];
             x->validation=validation[k].r[j];
             x->stress=stress[k].r[j];
             break;
@@ -161,21 +224,23 @@ static void search(Decision *d,const char *prefix) {
     snprintf(name,sizeof name,"%s.progress",prefix);
     FILE *progress=fopen(name,"w");
     if (!progress) fail("Cannot write progress");
-    fprintf(progress,"target_s,cpu_s,evaluations,attempts,invalid,admissible_leaders,best_net\n");
+    fprintf(progress,"target_s,cpu_s,evaluations,attempts,invalid,admissible_leaders,best_net,qualified_conditions\n");
     const int checkpoints[]={1,5,10,20,SECONDS};
     int checkpoint=0;
-    Rng r={UINT64_C(0xbec9a35172f981d1) ^ ((uint64_t)(d->seed+1)*UINT64_C(0x9e3779b97f4a7c15))};
+    Rng r={UINT64_C(0xc81a5e8e91bf3617) ^ ((uint64_t)(d->seed+1)*UINT64_C(0x9e3779b97f4a7c15))};
     const int m=d->method, inputs=d->assisted ? 32 : 16;
     d->discovery=-1;
     double began=wall(),start=cpu();
     while (d->timed ? d->seconds<SECONDS : d->evals<COUNT) {
         int goal=(d->attempts+d->seed)%REGIMES;
         Genome g={0};
-        const Genome *mother=NULL,*father=NULL;
-        if (!d->random && np==POP && rnd(&r,10)) {
-            mother=&pool[choose(&r,true,goal)].g;
-            father=&pool[choose(&r,true,goal)].g;
+        const Parent *left=NULL,*right=NULL;
+        if (np==POP && rnd(&r,10)) {
+            left=&pool[choose(&r,true,goal)];
+            right=&pool[choose(&r,true,goal)];
         }
+        const Genome *mother=left && !d->random ? &left->item.g : NULL;
+        const Genome *father=right && !d->random ? &right->item.g : NULL;
         ++d->attempts;
         bool ok=(m==TREE || m==STGP || m==GE || m==TAG3P || m==GSGP || m==META ?
               tree_make : graph_make)(&g,m,inputs,&r,mother,father);
@@ -185,31 +250,38 @@ static void search(Decision *d,const char *prefix) {
             Conditional train[OUTPUTS];
             simulate(&a,&g,m,g.p.count,scores,NULL,1,train);
             d->nodes+=(uint64_t)g.p.n*a.n;
-            Digest ids[OUTPUTS];
-            record(d,&g,ids);
+            Digest ids[OUTPUTS],nodes[LIMIT];
+            bool qualifies[OUTPUTS];
+            record(d,&g,ids,nodes,qualifies,left,right);
             double elapsed=cpu()-start;
-            discover(d,&g,train,start,mother!=NULL);
+            discover(d,&g,train,start,qualifies,left,right);
             int best=0;
             for (int k=0;k<g.p.count;++k) {
                 archive(d,&g,k,scores[k],&ids[k],elapsed);
                 if (ahead(train[k].r[goal],train[best].r[goal])) best=k;
             }
-            if (!d->random) {
-                g.chosen=best;
-                int slot;
-                if (np<POP) slot=np++;
-                else slot=choose(&r,false,goal);
-                if (np<POP || pool[slot].g.p.n==0 ||
-                    prefer(train[best].r[goal],pool[slot].conditions.r[goal],&r))
-                    pool[slot]=(Candidate){g,scores[best],ids[best],train[best]};
+            g.chosen=best;
+            bool filling=np<POP;
+            int slot=filling ? np++ : choose(&r,false,goal);
+            Parent *dest=&pool[slot];
+            if (filling || prefer(train[best].r[goal],dest->item.conditions.r[goal],&r)) {
+                dest->item=(Candidate){g,scores[best],ids[best],train[best]};
+                memcpy(dest->nodes,nodes,g.p.n*sizeof *nodes);
+                for (int j=0;j<REGIMES;++j) {
+                    dest->strongest[j]=quality(train[0].r[j]);
+                    for (int k=1;k<g.p.count;++k)
+                        dest->strongest[j]=fmax(dest->strongest[j],quality(train[k].r[j]));
+                }
             }
         } else ++d->invalid;
         d->seconds=cpu()-start;
         if ((d->timed && checkpoint<5 && d->seconds>=checkpoints[checkpoint]) ||
             (!d->timed && d->evals>=COUNT)) {
-            fprintf(progress,"%d,%.9g,%"PRIu64",%"PRIu64",%"PRIu64",%d,%.12g\n",
+            int hits=0;
+            for (int j=0;j<REGIMES;++j) hits+=d->first[j].evals>0;
+            fprintf(progress,"%d,%.9g,%"PRIu64",%"PRIu64",%"PRIu64",%d,%.12g,%d\n",
                     d->timed ? checkpoints[checkpoint++] : 0,d->seconds,d->evals,d->attempts,
-                    d->invalid,nf,nf ? finalists[0].score.net : 0.);
+                    d->invalid,nf,nf ? finalists[0].score.net : 0.,hits);
             fflush(progress);
         }
     }
@@ -219,9 +291,6 @@ static void search(Decision *d,const char *prefix) {
     d->search_kb=usage.ru_maxrss;
     if (ferror(progress) || fclose(progress)) fail("Cannot record learning curve");
     if (!d->timed && d->evals!=COUNT) fail("Unequal evaluations");
-    qsort(seen,d->evals,sizeof(Digest),compare);
-    for (uint64_t i=0;i<d->evals;++i)
-        if (!i || compare(&seen[i-1],&seen[i])) ++d->distinct;
     free(seen);
     snprintf(name,sizeof name,"%s.selection",prefix);
     FILE *audit=fopen(name,"w");
@@ -298,13 +367,19 @@ static void report_arrivals(FILE *out,const Decision *d) {
                 fail("Invalid discovery");
             simulate(&c,&x->g,d->method,1,&unused,NULL,1,&base);
             simulate(&c,&x->g,d->method,1,&unused,NULL,2,&stress);
-            confirmed=eligible(base.r[j],c.sessions[j]) && eligible(stress.r[j],c.sessions[j]);
+            confirmed=eligible(base.r[j],c.sessions[j]) && gate(stress.r[j],c.sessions[j],true);
         }
         prefix(out,d);
-        fprintf(out,"%d,%d,%.15g,%"PRId64",%"PRIu64",%.17g,%.17g,%.17g,%.17g,%.17g,%d,%d\n",
+        fprintf(out,"%d,%d,%.15g,%"PRId64",%"PRIu64",%.17g,%.17g,%.17g,%.17g,%.17g,%d,%d,%.17g,%.17g",
                 j+1,x->evals>0,x->evals?x->seconds:-1.,x->evals?(int64_t)x->evals:INT64_C(-1),
                 x->attempts,x->train.net,x->validation.net,x->stress.net,base.r[j].net,
-                stress.r[j].net,confirmed,x->inherited);
+                stress.r[j].net,confirmed,x->inherited,x->improvement,x->train_stress.net);
+        const Score *levels[]={&x->train,&x->train_stress,&x->validation,&x->stress,&base.r[j],&stress.r[j]};
+        for (int i=0;i<6;++i) {
+            const Score *s=levels[i];
+            fprintf(out,",%.17g,%d,%.17g,%.17g,%.17g",s->dd,s->meaningful,s->gains,s->losses,s->sharpe);
+        }
+        fputc('\n',out);
     }
 }
 
@@ -366,7 +441,13 @@ int main(int argc,char **argv) {
     FILE *out=fopen("results.csv","w"),*ret=fopen("daily.csv","w"),*programs=fopen("programs.csv","w");
     FILE *arrivals=fopen("discovery.csv","w");
     if (!out || !ret || !programs || !arrivals) fail("Cannot save returns");
-    fprintf(arrivals,"track,method,mode,seed,budget,regime,hit,seconds,evals,attempts,a,b,b_stress,c,c_stress,confirmed,inherited\n");
+    fprintf(arrivals,"track,method,mode,seed,budget,regime,hit,seconds,evals,attempts,a,b,b_stress,c,c_stress,confirmed,inherited,improvement,a_stress");
+    const char *levels[]={"a","a_stress","b","b_stress","c","c_stress"};
+    for (int i=0;i<6;++i) {
+        const char *s=levels[i];
+        fprintf(arrivals,",%s_dd,%s_days,%s_gains,%s_losses,%s_sharpe",s,s,s,s,s);
+    }
+    fputc('\n',arrivals);
     fprintf(out,"track,method,mode,seed,budget,a,b,c,dd,sharpe,stress,trades,evals,unique,invalid,attempts,seconds,latency_ns,rss_kb,complexity,discovery_s,admitted,wall_s,search_kb,bar_steps,nodes\n");
     fprintf(ret,"track,method,mode,seed,budget,day,ret\n");
     fprintf(programs,"track,method,mode,seed,budget,root,nodes,modifiers\n");

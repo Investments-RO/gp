@@ -461,7 +461,8 @@ def report(market, dates, scores, summary, bands, speed, bounds, draws, discover
       <header>
         <small>{name} / {title}</small>
         <h1>Genetic search for trading strategies</h1>
-        <p>Historical simulation on {name}. The final evaluation spans {dates[0]} to {dates[-1]}.
+        <p>Exploratory historical reanalysis on {name}. The final evaluation spans {dates[0]} to {dates[-1]}.
+        Earlier research examined the 2026 prices. The stricter thresholds were fixed before this repeat.
         All returns reflect simulated trades under the study's execution and cost assumptions.</p>
         <div class="metrics">
           <div><small>GP methods</small><strong>{len(METHODS)}</strong>plus random controls</div>
@@ -498,8 +499,8 @@ def report(market, dates, scores, summary, bands, speed, bounds, draws, discover
         <small>Secondary diagnostics / historical simulation</small>
         <h2>What happened during replay?</h2>
         <p>The tables retain the execution ranking. These are whole-market finalists selected separately from
-        the six first-hit selections. Search takes place on A, selection on B during 2025 and
-        simulated replay on C from {dates[0]} to {dates[-1]}. Rejected searches preserve cash.
+        the six first-hit selections. Whole-market selection applies the base-cost thresholds on A and B only.
+        C is a simulated replay from {dates[0]} to {dates[-1]}. Rejected searches preserve cash.
         Net C, drawdown and stress refer to medians. Decision time in nanoseconds applies to admitted programs only.
         The final columns give simultaneous intervals for GP minus random return in percentage points.</p>
         {''.join(diagnostics)}

@@ -84,6 +84,7 @@ static int vary(Program *p, Grammar *s, const Program *a, const Program *b, bool
     int j = rnd(s->r, 100) < 65 ? point(b, s->r, typed, boolean) : -1;
     Program mutation = {.n = 0};
     if (j < 0) {
+        if (i==a->n-1) return -1;
         j = derive(&mutation, s, 1 + rnd(s->r, 4), typed, boolean, false);
         if (j < 0) return -1;
         b = &mutation;
@@ -233,6 +234,7 @@ static int transform(Program *p, Grammar *s, const Program *a, const Program *b,
             int j = target(donor, s, (word >> 7) & 3);
             root = graft(&part, donor, j, -1, NULL, -1);
         } else {
+            if (site==a->n-1 && op<5) return -1;
             root = derive(&part, s, 1 + ((word >> 7) & 3), false, false, from == 2);
         }
         if (root < 0) return -1;
