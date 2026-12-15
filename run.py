@@ -21,7 +21,7 @@ ENGINE = ROOT / "gp-study"
 METHODS = ("Tree GP", "STGP", "LGP", "MEP", "GEP", "CGP", "PDGP", "GE",
            "TAG3P", "PushGP", "GSGP", "Meta-GP", "SMCGP")
 SOURCES = ("gp.h", "market.h", "study.c", "trees.c", "graphs.c", "market.c",
-           "quotes.py", "features.py", "run.py", "report.py")
+           "quotes.py", "features.py", "run.py", "report.py", "discovery.py")
 MARKET = "Dukascopy USATECH.IDX/USD · 15-minute decisions"
 
 
@@ -65,6 +65,7 @@ def prepare(root):
         "sources": {name: digest(ROOT / name) for name in SOURCES},
         "binary": digest(ENGINE), "data": digest(folder / "MD5SUMS"),
         "splits": {s: digest(root / (s+".bin")) for s in "ABC"},
+        "regimes": {s: digest(root / (s+".reg")) for s in "ABC"},
         "arch": platform.machine(), "python": platform.python_version(),
         "cpu": next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                     if line.startswith("model name")),
@@ -143,9 +144,12 @@ def release(root, budget, workers):
     for suffix in ("progress", "selection"):
         combine(target, jobs, suffix)
     update(finished, "inference")
+    subprocess.run([sys.executable, "-B", ROOT/"discovery.py", target, "--budget", budget],
+                   cwd=root, check=True)
     subprocess.run([sys.executable, "-B", ROOT/"report.py", target, "--market", MARKET, "--budget", budget],
                    cwd=root, check=True)
-    artifacts = ("results.csv", "daily.csv", "programs.csv", "report.html", "intervals.csv",
+    artifacts = ("discovery.csv","discovery-summary.csv","discovery-intervals.csv",
+                 "results.csv", "daily.csv", "programs.csv", "report.html", "intervals.csv",
                  "summary.csv", "progress.csv.gz", "selection.csv.gz", "selections.md5")
     write(complete, json.dumps({name: digest(target/name) for name in artifacts}, indent=2)+"\n")
     update(finished, "complete")

@@ -22,7 +22,7 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 <div class="intro">
 <div><small>Genetic programming &nbsp; / &nbsp; Market research</small>
 <h1>Can evolution<br>find a <span>trading<br>edge?</span></h1>
-<p>Give 13 search methods the same historical market, the same choices and the same budget. How often do they find a strategy that still works a year later?</p>
+<p>Thirteen generators. Six market conditions. Which method finds a strategy fastest that still qualifies in a later year?</p>
 <div class="links"><a class="button" href="#results">Explore the study ↓</a><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Read the protocol ↗</a></div></div>
 <svg class="illustration" viewBox="0 0 660 462" aria-hidden="true"><image href="cover.svg" x="-730" y="-13" width="1440" height="626"/></svg>
 </div>
@@ -30,20 +30,21 @@ section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#
 </div>
 </header>
 <main>
-<section id="results"><small>01 &nbsp; / &nbsp; Results</small><h2>Two ways to measure discovery</h2>
-<p>One comparison rewards the quality of each idea. The other also rewards speed. Each report includes every seed, even when the search ends in cash.</p>
+<section id="results"><small>01 &nbsp; / &nbsp; Results</small><h2>Which method gets there first?</h2>
+<p>Rising, falling or sideways. Low or high volatility. For each of six opening conditions we time the first qualifying strategy and check that same choice against 2026. A missed or failed discovery costs the full budget.</p>
+<p class="note">Each report separates confirmed discovery, computational speed and trading outcomes. Each method competes against a matched random search.</p>
 <div class="grid">
-<article><div class="bar"><span class="label">Equal count</span>[[count_status]]</div><h3>2,400 strategies per run</h3><p>What does each method discover with exactly the same number of chances? Every scored expression counts, including those sharing a chromosome.</p>[[count_link]]</article>
-<article><div class="bar"><span class="label">Equal time</span>[[time_status]]</div><h3>30 CPU seconds per run</h3><p>Which generator makes the best use of 30 seconds? This primary comparison includes the time spent constructing programs and evaluating their decisions.</p>[[time_link]]</article>
+<article><div class="bar"><span class="label">Equal count</span>[[count_status]]</div><h3>2,400 strategies per run</h3><p>How many attempts does a method need before it finds a confirmed result? Every scored expression counts, including those sharing a chromosome.</p>[[count_link]]</article>
+<article><div class="bar"><span class="label">Equal time</span>[[time_status]]</div><h3>30 CPU seconds per run</h3><p>We measure the time until a discovery that holds up. The clock includes validation. The same 30 seconds cover all six conditions.</p>[[time_link]]</article>
 </div>
 <p class="note">Each report opens after 5,200 search decisions, historical replay and 10,000 bootstrap draws per block length. The two comparisons use the same historical market.</p></section>
-<section class="columns"><div><small>02 &nbsp; / &nbsp; Experiment</small><h2>One decision before the final year</h2><p>The search sees an earlier market first. It must choose what to trade before it learns what happened in 2026.</p><div class="links"><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Explore the selection rules ↗</a></div></div>
-<div><div class="flow"><small>2023 + 2024</small><h3>Discover up to 20 finalists</h3><p>Each program converts recent market information into a position between fully short and fully long.</p></div>
-<div class="flow"><small>2025</small><h3>Select one strategy or cash</h3><p>Profit, drawdown and minimum activity determine eligibility. Every run contributes to the outcome.</p></div>
-<div class="flow"><small>2026 through December 14</small><h3>Measure the cost of trading</h3><p>Replay the frozen choices using minute bid and ask data. Then double dealing costs to measure sensitivity.</p></div></div></section>
+<section class="columns"><div><small>02 &nbsp; / &nbsp; Experiment</small><h2>First choice.<br>Six market conditions.</h2><p>At 09:45 New York time we classify the opening move. Volatility is measured against the previous 20 valid openings. Once the first strategy qualifies for a condition, the search cannot replace it.</p><div class="links"><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Explore the selection rules ↗</a></div></div>
+<div><div class="flow"><small>2023 + 2024</small><h3>Evolve candidates</h3><p>Each program converts recent market information into a position between fully short and fully long. The search rotates its objective across the six regimes.</p></div>
+<div class="flow"><small>2025</small><h3>Lock the first hit per condition</h3><p>Require a profit after costs, drawdown of at most 15% and activity in at least 10% of the regime’s sessions. Repeat with doubled costs.</p></div>
+<div class="flow"><small>2026 through December 14</small><h3>Confirm or charge the full budget</h3><p>Only the first qualifying program can earn credit for speed. It has to pass again at both cost levels.</p></div></div></section>
 <section id="methods"><small>03 &nbsp; / &nbsp; Method catalogue</small><h2>Thirteen ways to evolve a program</h2><p>Each design encodes decisions differently. Explore the mechanism, the implementation limits and its research source.</p>
 <div class="list">[[methods]]</div></section>
-<section id="evidence" class="columns"><div><small>04 &nbsp; / &nbsp; Interpretation</small><h2>What would count as a win?</h2></div><div><p>A high median return is only the first hurdle. We compare the leader with every rival, its random control, cash, a trend rule and a passive market position. Both block lengths must support a lead.</p><p class="note">Historical simulation on Dukascopy USATECH.IDX/USD. Separate minute opens approximate execution. Modeled costs, liquidity and future market conditions can differ from actual trading. The study cannot establish future profitability.</p></div></section>
+<section id="evidence" class="columns"><div><small>04 &nbsp; / &nbsp; Interpretation</small><h2>What would count as a win?</h2></div><div><p>Lower average discovery cost wins the numerical ranking. All six regimes carry equal weight. A clear lead requires simultaneous evidence against every other GP method and the matched random search.</p><p class="note">Historical simulation on Dukascopy USATECH.IDX/USD. Separate minute opens approximate execution. Modeled costs, liquidity and future market conditions can differ from actual trading. The study cannot establish future profitability.</p></div></section>
 </main>
 <footer class="bar"><a href="https://github.com/Investments-RO/gp">Investments.RO &nbsp; / &nbsp; Open research</a><a href="https://marianvasile.com/">Marian Vasile ↗</a></footer>
 </body></html>

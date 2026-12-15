@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="428" viewBox="0 0 1440 428" role="img" aria-labelledby="heading summary">
 <title id="heading">A search gets one shot at the evaluation year</title>
-<desc id="summary">Every search proposes up to 20 strategies from 2023 and 2024, selects one or cash in 2025 and measures returns through December 14 of 2026.</desc>
+<desc id="summary">Search on 2023 and 2024, lock the first validated program per regime on 2025 and confirm through December 14 of 2026.</desc>
 <defs>
  <g id="seed"><circle r="7" fill="#709bfa"/></g>
  <g id="line"><use href="#seed"/><use href="#seed" x="30"/><use href="#seed" x="60"/><use href="#seed" x="90"/><use href="#seed" x="120"/><use href="#seed" x="150"/><use href="#seed" x="180"/><use href="#seed" x="210"/><use href="#seed" x="240"/><use href="#seed" x="270"/></g>
@@ -31,11 +31,11 @@
  <g transform="translate(1048 223)" stroke="#82f1c8" stroke-width="3">
   <circle r="52" fill="#143a44"/><circle r="38" fill="none"/><path d="m-17 1 11 11 24-25" stroke-width="6" stroke-linecap="round" fill="none"/>
  </g>
- <text x="1130" y="217" fill="#82f1c8" font-size="26" font-weight="700">1 strategy</text>
- <text x="1130" y="248" fill="#bdcde4" font-size="24">or cash</text>
+ <text x="1130" y="217" fill="#82f1c8" font-size="26" font-weight="700">First hit</text>
+ <text x="1130" y="248" fill="#bdcde4" font-size="24">per regime</text>
  <g fill="#c4d2e8" font-size="25">
-  <text x="64" y="343">Keep up to 20 finalists</text><text x="64" y="377">from each search.</text>
-  <text x="540" y="343">Freeze the choice before</text><text x="540" y="377">opening the last window.</text>
+  <text x="64" y="343">Seek a strategy for each</text><text x="64" y="377">of six market conditions.</text>
+  <text x="540" y="343">Lock the first program</text><text x="540" y="377">that passes both costs.</text>
   <text x="996" y="343">Replay every decision</text><text x="996" y="377">at 1× and 2× costs.</text>
  </g>
 </g>

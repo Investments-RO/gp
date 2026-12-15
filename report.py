@@ -21,7 +21,8 @@ LABELS = {"time": "Fixed CPU time", "count": "Fixed evaluation count"}
 CONTROLS = ("Cash", "Hold", "Trend")
 CONFIDENCE = 0.975
 METRICS = ("a", "b", "c", "dd", "sharpe", "stress", "trades", "evals", "unique", "invalid", "attempts",
-           "seconds", "latency_ns", "rss_kb", "complexity", "discovery_s", "admitted")
+           "seconds", "latency_ns", "rss_kb", "complexity", "discovery_s", "admitted",
+           "wall_s", "search_kb", "bar_steps", "nodes")
 
 
 def configure(budget):
@@ -56,6 +57,11 @@ def load(root, n):
             raise ValueError(f"Missing or non-finite {name} in results.csv")
     if np.any((admitted == 0) & (stats["c"] != 0)):
         raise ValueError("Rejected programs must be scored as cash")
+    for name in ("wall_s", "seconds", "attempts", "evals", "bar_steps", "nodes"):
+        if (stats[name] <= 0).any():
+            raise ValueError(f"Non-positive execution measurement for {name}")
+    if (stats["unique"] > stats["evals"]).any() or (stats["invalid"] > stats["attempts"]).any():
+        raise ValueError("Invalid execution counters")
     days = {}
     with (root / "daily.csv").open(newline="", encoding="utf-8") as file:
         reader = csv.reader(file)
@@ -205,7 +211,48 @@ def summaries(stats, scores):
             if x["seconds"].sum() else np.nan,
             discovery_rate=discovery.mean(), median_discovery_s=median(x["discovery_s"][discovery]),
         ))
+        seconds = x["seconds"]
+        rates = dict(cpu_s=seconds, wall_s=x["wall_s"], evals_s=x["evals"] / seconds,
+                     wall_evals_s=x["evals"] / x["wall_s"], distinct_s=x["unique"] / seconds,
+                     distinct_ratio=x["unique"] / x["evals"], invalid_fraction=x["invalid"] / x["attempts"],
+                     search_mib=x["search_kb"] / 1024, steps_s=x["bar_steps"] / seconds,
+                     nodes_s=x["nodes"] / seconds, nodes_per_step=x["nodes"] / x["bar_steps"])
+        for name, measurements in rates.items():
+            low, middle, high = np.quantile(measurements, [0.1, 0.5, 0.9])
+            result[-1].update({f"median_{name}": middle, f"p10_{name}": low, f"p90_{name}": high})
+        result[-1].update(total_evals=x["evals"].sum(), total_nodes=x["nodes"].sum(),
+                          total_bar_steps=x["bar_steps"].sum(), total_invalid=x["invalid"].sum(),
+                          total_attempts=x["attempts"].sum(), total_wall_s=x["wall_s"].sum())
     return result
+
+
+def speed_bands(stats, summary, reps):
+    measurements = np.array([stats["evals"][i] / stats["seconds"][i] if key[1] == "time"
+                             else -stats["seconds"][i] for i, key in enumerate(GROUPS)])
+    scores = np.median(measurements, axis=1)
+    rng = np.random.default_rng(705091)
+    groups, seeds = measurements.shape
+    samples = np.empty((reps, groups))
+    for start in range(0, reps, 128):
+        batch = min(reps - start, 128)
+        indices = rng.integers(seeds, size=(batch, seeds))
+        samples[start:start + batch] = np.median(measurements[:, indices], axis=2, overwrite_input=True).T
+    bounds = {}
+    for budget in BUDGETS:
+        pairs = []
+        for track in TRACKS:
+            gp = [INDEX[track, budget, m, "gp"] for m in METHODS]
+            pairs.extend(combinations(gp, 2))
+            pairs.extend((i, INDEX[track, budget, m, "random"]) for i, m in zip(gp, METHODS))
+        bounds.update(simultaneous(scores, samples, pairs))
+    for i, (track, budget, method, mode) in enumerate(GROUPS):
+        j = INDEX[track, budget, method, "random" if mode == "gp" else "gp"]
+        delta, low, high = bounds[i, j]
+        rivals = [INDEX[track, budget, m, "gp"] for m in METHODS if m != method]
+        summary[i].update(speed_unit="outputs_per_cpu_s" if budget == "time" else "cpu_s_saved",
+                          speed_advantage_vs_match=delta, speed_lower_975=low, speed_upper_975=high,
+                          faster_than_gp=sum(bounds[i, k][1] > 0 for k in rivals) if mode == "gp" else "")
+    return scores, bounds
 
 
 def interval_rows(bands):
@@ -224,182 +271,122 @@ def interval_rows(bands):
     return rows
 
 
-def distribution(ranking, summary):
-    values = [summary[i][key] for i in ranking for key in ("p10_net", "p90_net")]
-    lo, hi = min(min(values), 0), max(max(values), 0)
-    margin = max(0.001, (hi - lo) * 0.04)
-    lo, hi = lo - margin, hi + margin
-
-    def pos(x):
-        return 175 + (x - lo) * 620 / (hi - lo)
-
-    bottom = 36 * len(ranking) + 35
-    chart = [f'<svg role="img" aria-label="Distribution of returns across repeated searches" viewBox="0 0 960 {bottom + 20}">']
-    for level in sorted({lo, hi, 0}):
-        x = pos(level)
-        chart.append(f'<path d="M{x} 28 V{bottom}" stroke="#b8c2c7"/>')
-        if not level or abs(x - pos(0)) > 85:
-            chart.append(f'<text x="{x}" y="18" text-anchor="middle">{pct(level)}</text>')
-    for place, i in enumerate(ranking):
-        row = summary[i]
-        a, b, c = [pos(row[k]) for k in ("p10_net", "median_net", "p90_net")]
-        y = 55 + place * 36
-        color = "#006c68" if row["median_net"] >= 0 else "#bd4f30"
-        chart.append(f'<g><title>{row["method"]} · P10 {pct(row["p10_net"])} · P90 {pct(row["p90_net"])}</title>'
-                     f'<text x="0" y="{y + 5}">{row["method"]}</text>'
-                     f'<path d="M175 {y} H795" stroke="#e0e7e4" stroke-dasharray="3,4"/>'
-                     f'<path d="M{a} {y} H{c}" stroke="{color}" stroke-width="7" stroke-linecap="round" opacity=".38"/>'
-                     f'<circle fill="{color}" stroke="white" stroke-width="2" cx="{b}" cy="{y}" r="7"/>'
-                     f'<text x="950" y="{y + 5}" text-anchor="end">{pct(row["median_net"])}</text></g>')
+def speed_chart(ranking, summary, metric, unit):
+    rows = [summary[i] for i in ranking]
+    top = max(max(row["p90_" + metric] for row in rows), 1e-10)
+    factor = 640 / top
+    height = 37 * len(rows) + 52
+    chart = [f'<svg role="img" aria-label="{unit} across paired searches" viewBox="0 0 980 {height}">']
+    for fraction in (0, 0.25, 0.5, 0.75, 1):
+        x = 170 + 640 * fraction
+        chart.append(f'<path d="M{x} 31 V{height - 6}" stroke="#e1e9e9"/>'
+                     f'<text x="{x}" y="19" text-anchor="middle">{number(top * fraction, 2)}</text>')
+    for pos, row in enumerate(rows):
+        low, center, high = [row[k + "_" + metric] for k in ("p10", "median", "p90")]
+        a, b, c = (170 + v * factor for v in (low, center, high))
+        y = 52 + pos * 37
+        color = "#006c68" if metric == "evals_s" else "#315995"
+        chart.append(f'<g><title>{row["method"]} · P10 {low:,.3f} · Median {center:,.3f} · P90 {high:,.3f}</title>'
+                     f'<text x="0" y="{y+5}">{pos+1:02}　{row["method"]}</text>'
+                     f'<rect x="170" y="{y-9}" width="{b-170}" height="18" rx="4" fill="{color}" opacity=".21"/>'
+                     f'<path d="M{a} {y} H{c} M{a} {y-5} v10 M{c} {y-5} v10" stroke="{color}" stroke-width="2"/>'
+                     f'<circle fill="{color}" stroke="white" stroke-width="2" cx="{b}" cy="{y}" r="6"/>'
+                     f'<text x="975" y="{y+5}" text-anchor="end">{center:,.3f}</text></g>')
     return '<div class="scroll chart" tabindex="0">' + "".join(chart) + '</svg></div>'
 
 
-def equity(indices, cumulative, dates):
-    curves = np.median(cumulative[indices], axis=1)
-    top, bottom = max(curves.max(), 0), min(curves.min(), 0)
-    span = max(top - bottom, 1e-8)
+def comparison_rows(pairs, summary, bounds):
+    rows = []
+    for i, j in pairs:
+        left, right = summary[i], summary[j]
+        gap, low, high = bounds[i, j]
+        alternative = "Random" if right["mode"] == "random" else right["method"]
+        supported = left["method"] if low > 0 else alternative if high < 0 else "Unresolved"
+        rows.append([left["method"], alternative, number(gap, 4), number(low, 4), number(high, 4), supported])
+    return table(["First", "Second", "Advantage", "Lower 97.5%", "Upper 97.5%", "Faster"], rows)
 
-    def y(x):
-        return 20 + 195 * (top - x) / span
 
-    lines = ['<svg role="img" aria-label="Pointwise median C cumulative performance" viewBox="0 0 960 260">']
-    for value in {0., top, bottom}:
-        lines.append(f'<path d="M85 {y(value)} H955" stroke="#d3d9d9"/>')
-        if not value or abs(y(value) - y(0)) > 17:
-            lines.append(f'<text x="0" y="{y(value)+5}">{pct(value)}</text>')
-    legend = []
-    for index, serie, color in zip(indices, curves, ("#006c68", "#bd4f30", "#353e59", "#8067b1")):
-        _, _, method, mode = KEYS[index]
-        name = method + (" · random" if mode == "random" else "")
-        legend.append(f'<b style="color:{color}">{name} · {pct(serie[-1])}</b>')
-        points = " ".join(f"{85 + 870 * day / len(dates):.2f},{y(v):.2f}" for day, v in enumerate([0, *serie]))
-        lines.append(f'<polyline points="{points}" stroke="{color}" stroke-width="2.4" fill="none"/>')
-    lines.append(f'<text x="85" y="249">{dates[0]}</text><text x="955" y="249" text-anchor="end">{dates[-1]}</text></svg>')
-    return '<div class="scroll chart" tabindex="0">' + "".join(lines) + '</div><div class="legend">' + "".join(legend) + "</div>"
+def execution_section(track, budget, ranking, summary, bounds):
+    first = ranking[0]
+    leader = summary[first]
+    rows = [summary[i] for i in ranking]
+    peers = [r["method"] for i, r in zip(ranking[1:], rows[1:]) if not bounds[first, i][1] > 0]
+    statement = ("The lead remains uncertain against " + ", ".join(peers) + ".") if peers else (
+        "The measured lead clears all twelve other GP methods at the simultaneous confidence threshold.")
+    timed = budget == "time"
+    metric = "evals_s" if timed else "cpu_s"
+    units = "outputs per CPU second" if timed else "CPU seconds per run"
+    direction = "Higher is faster." if timed else "Lower is faster."
+    scale = "additional outputs per CPU second" if timed else "CPU seconds saved per search"
+    ceiling = max(rows, key=lambda x: x["median_distinct_s"])
+    floor = min(rows, key=lambda x: x["median_search_mib"])
+    wall = max(rows, key=lambda x: x["median_wall_evals_s"])
+    main_table = table(
+        ["Method", "CPU s", "P10", "P90", "Outputs/CPU s", "P10", "P90", "Elapsed s", "Outputs/wall s", "Distinct/CPU s"],
+        [[r["method"], *(number(r[k], 3) for k in ("median_cpu_s", "p10_cpu_s", "p90_cpu_s",
+          "median_evals_s", "p10_evals_s", "p90_evals_s", "median_wall_s", "median_wall_evals_s",
+          "median_distinct_s"))] for r in rows])
+    quality = table(
+        ["Method", "Outputs", "Distinct", "Distinct share", "Invalid attempts", "Invalid rate", "RAM MiB", "P10", "P90"],
+        [[r["method"], number(r["median_evals"], 1), number(r["median_unique"], 1), pct(r["median_distinct_ratio"]),
+          number(r["total_invalid"], 0), pct(r["invalid_rate"]), number(r["median_search_mib"]),
+          number(r["p10_search_mib"]), number(r["p90_search_mib"])] for r in rows])
+    efficiency = table(
+        ["Method", "Bar steps / CPU s", "Node instructions / CPU s", "Nodes per step", "Bar steps", "Node instructions"],
+        [[r["method"], number(r["median_steps_s"], 0), number(r["median_nodes_s"], 0),
+          number(r["median_nodes_per_step"], 2), number(r["total_bar_steps"], 0), number(r["total_nodes"], 0)] for r in rows])
+    controls = [(i, INDEX[track, budget, KEYS[i][2], "random"]) for i in ranking]
+    return f"""
+    <section id="{track}-{budget}">
+      <small>{LABELS[budget]} / {track} inputs / all searches</small>
+      <h2>{leader['method']} <em>{leader['median_' + metric]:,.3f}</em></h2>
+      <p class="finding">Fastest observed median in {units}. {statement}</p>
+      <div class="metrics">
+        <div><small>Distinct / CPU s</small><strong>{ceiling['median_distinct_s']:,.1f}</strong>{ceiling['method']}</div>
+        <div><small>Outputs / wall s</small><strong>{wall['median_wall_evals_s']:,.1f}</strong>{wall['method']}</div>
+        <div><small>Lowest search RAM</small><strong>{floor['median_search_mib']:,.2f} MiB</strong>{floor['method']}</div>
+      </div>
+      <h3>{units.capitalize().replace('cpu', 'CPU')}</h3>
+      <p>{direction} Bars end at each method's median. Whiskers cover the 10th to 90th percentiles across seeds.</p>
+      {speed_chart(ranking, summary, metric, units)}
+      <h3>Search time and throughput</h3>{main_table}
+      <p>Each row takes medians across all seeds. CPU time measures processor work. Elapsed time also includes waits
+      and scheduling delays on the shared machine. P10 and P90 show variation across searches.</p>
+      <h3>Diversity, construction errors and memory</h3>{quality}
+      <p>Distinct counts use program fingerprints within each run. Programs with different fingerprints may still behave alike.
+      Invalid counts are totals across seeds. The denominator is all construction attempts, including rejections.
+      RAM summarizes the measured search memory in MiB.</p>
+      <h3>Work performed</h3>{efficiency}
+      <p>One bar step is one scored output on one observation.
+      Node counts measure the program instructions evaluated during search. MEP shares the work of a chromosome across
+      its outputs. The two rightmost columns sum all runs.</p>
+      <h3>Paired speed comparisons</h3>
+      <p>A positive advantage favors the first method, measured in {scale}. The interval adjusts for all
+      GP pairs and comparisons with matched random generators on both input tracks.</p>
+      <details open><summary>Each GP method versus its random generator</summary>
+      {comparison_rows(controls, summary, bounds)}</details>
+      <details open><summary>Fastest median against twelve rivals</summary>
+      {comparison_rows(((first, j) for j in ranking[1:]), summary, bounds)}</details>
+      <details><summary>Remaining 66 GP pairs</summary>{comparison_rows(combinations(ranking[1:], 2), summary, bounds)}</details>
+    </section>"""
+
+
+def economics(t, b, ranking, scores, summary, bands):
+    rows = []
+    for i in ranking:
+        r = summary[i]
+        j = INDEX[t, b, r["method"], "random"]
+        rows.append([r["method"], pct(r["admission_rate"]), pct(r["median_net"]), pct(scores[j]), pct(r["positive_rate"]),
+                     pct(r["median_dd"]), pct(r["median_stress"]), number(r["median_latency_ns_admitted"], 1),
+                     *(band_text(bands[k][i, j]) for k in BLOCKS)])
+    return (f'<details><summary>{LABELS[b]} · {t.capitalize()} inputs</summary>' +
+            table(["Method", "Admitted", "Net C", "Random C", "Positive", "Drawdown", "Stress", "Decision ns", "5 days", "20 days"], rows) +
+            '</details>')
 
 
 def band_text(band):
     _, low, high = band
     return f"[{100 * low:+.2f}, {100 * high:+.2f}]" if np.isfinite(low) else "unresolved"
-
-
-def separated(i, j, bands):
-    return all(values[i, j][1] > 0 for values in bands.values())
-
-
-def ranking_for(t, b, scores):
-    return sorted((INDEX[t, b, m, "gp"] for m in METHODS), key=lambda i: -scores[i])
-
-
-def verdict(ranking, bands):
-    i = ranking[0]
-    track, budget, method, _ = KEYS[i]
-    others = [(j, KEYS[j][2]) for j in ranking[1:]]
-    others.append((INDEX[track, budget, method, "random"], "its random control"))
-    others.extend((REFS[m], m) for m in CONTROLS)
-    remaining = [label for j, label in others if not separated(i, j, bands)]
-    if not remaining:
-        return f"{method} clears every GP rival, its random control and all three fixed references under both block lengths."
-    if len(remaining) == len(others):
-        return "No unique winner. The top median fails to establish an advantage over any of the comparisons below."
-    return (f"No unique winner. The evidence for {method} falls short against " + ", ".join(remaining) +
-            ". Uncertainty does not establish equivalence.")
-
-
-def performance_strip(ranking, summary):
-    results = [summary[i] for i in ranking]
-    best = [("Most positive runs", "positive_rate", pct), ("Highest stress median", "median_stress", pct),
-            ("Fastest search", "evals_per_second", lambda x: number(x, 1) + " / s")]
-    items = []
-    for label, key, formatter in best:
-        observed = [r for r in results if np.isfinite(r[key])]
-        if not observed:
-            continue
-        top = max(r[key] for r in observed)
-        names = [r["method"] for r in observed if r[key] == top]
-        winner = names[0] if len(names) == 1 else f"{len(names)} methods tied"
-        items.append(f'<div><small>{label}</small><strong>{formatter(top)}</strong>{winner}</div>')
-    return '<div class="metrics">' + "".join(items) + '</div>'
-
-
-def section(t, b, scores, summary, bands, cumulative, dates):
-    ranking = ranking_for(t, b, scores)
-    first = ranking[0]
-    row = summary[first]
-    best = [summary[i]["method"] for i in ranking if abs(scores[i] - scores[first]) < 1e-12]
-    reference = INDEX[t, b, row["method"], "random"]
-    hold, trend = REFS["Hold"], REFS["Trend"]
-    rivals = [(j, KEYS[j][2]) for j in ranking[1:]] + [(reference, "Matched random")]
-    rivals.extend((REFS[m], m) for m in CONTROLS)
-    bars = table(
-        ["GP method", "Net C", "P10", "P90", "Positive", "Beat hold", "Admitted", "Drawdown", "P90 DD",
-         "Sharpe¹", "Stress", "Stress positive", "Trades"],
-        [[r["method"], pct(r["median_net"]), pct(r["p10_net"]), pct(r["p90_net"]), pct(r["positive_rate"]),
-          pct(r["above_hold_rate"]), pct(r["admission_rate"]), pct(r["median_dd"]), pct(r["p90_dd"]),
-          number(r["median_sharpe_admitted"]), pct(r["median_stress"]), pct(r["positive_stress_rate"]),
-          number(r["median_trades"], 1)] for r in (summary[i] for i in ranking)])
-    controls = []
-    for i in ranking:
-        r = summary[i]
-        j = INDEX[t, b, r["method"], "random"]
-        effect = "GP" if separated(i, j, bands) else "Random" if separated(j, i, bands) else "Unresolved"
-        controls.append([r["method"], pct(scores[i]), pct(scores[j]), number(100 * (scores[i] - scores[j])),
-                         pct(summary[j]["positive_rate"]), *(band_text(bands[k][i, j]) for k in BLOCKS), effect])
-    contrasts_table = table(
-        ["Alternative", "Net C", "Gap (pp)", "5 days", "20 days", "Lead supported"],
-        [[name, pct(scores[j]), number(100 * (scores[first] - scores[j])),
-          *(band_text(bands[k][first, j]) for k in BLOCKS),
-          "Yes" if separated(first, j, bands) else "No"] for j, name in rivals])
-    speed = table(
-        ["GP method", "A¹", "B¹", "C¹", "B minus C¹ (pp)", "Evaluations", "Unique", "Invalid", "Eval/s",
-         "Discovered", "Discovery (s)", "Decision¹ (ns)", "Size¹", "RSS (MiB)"],
-        [[r["method"], pct(r["median_a_admitted"]), pct(r["median_b_admitted"]), pct(r["median_net_admitted"]),
-          number(100 * r["median_b_minus_c_admitted"]), number(r["median_evals"], 0),
-          number(r["median_unique"], 0), pct(r["invalid_rate"]), number(r["evals_per_second"], 1),
-          pct(r["discovery_rate"]), number(r["median_discovery_s"]), number(r["median_latency_ns_admitted"], 1),
-          number(r["median_complexity_admitted"], 1), number(r["median_rss_mib"], 1)]
-         for r in (summary[i] for i in ranking)])
-    headline = best[0] if len(best) == 1 else f"{len(best)} methods tied"
-    label = LABELS[b]
-    return f"""
-    <section id="{t}-{b}">
-      <small>{label} / {t.upper()} inputs / highest median</small>
-      <h2>{headline} <em>{pct(scores[first])}</em></h2>
-      <p class="finding">{verdict(ranking, bands)}</p>
-      {performance_strip(ranking, summary)}
-      <h3>Distribution of cumulative net return</h3>
-      <p>Each dot represents the median of {row['runs']} searches. The line covers the 10th to 90th percentiles across seeds.</p>
-      {distribution(ranking, summary)}
-      <h3>Performance and risk in C</h3>
-      {bars}
-      <p>Figures are medians unless a percentile or frequency is shown. Rejected searches preserve cash.
-      Positive means strictly above zero. Stress uses the higher trading costs specified in the study.
-      ¹ Admitted programs only.</p>
-      <h3>{row['method']} in the historical replay</h3>
-      {equity([first, reference, hold, trend], cumulative, dates)}
-      <p>Pointwise median of cumulative returns. A different seed can supply the median on each date.
-      Ties use the first method in the study listing for display.</p>
-      <h3>Advantage over random search</h3>
-      {table(["GP method", "Net GP", "Net random", "Gap (pp)", "Random positive", "5 days", "20 days", "Supported"], controls)}
-      <h3>{row['method']} against alternatives</h3>
-      {contrasts_table}
-      <p>Gaps and simultaneous {CONFIDENCE:.1%} confidence intervals are in percentage points. A supported lead requires both lower bounds above zero.</p>
-      <h3>Development outcomes and computational cost</h3>
-      {speed}
-      <p>¹ Conditional on admission. The B minus C gap uses cumulative returns over different date spans, so it is descriptive.
-      Discovery time excludes searches that never meet the discovery rule. Eval/s divides total evaluations by total CPU seconds.
-      Invalid is the fraction of construction attempts rejected.</p>
-    </section>"""
-
-
-def assisted_effects(budget, bands, scores):
-    rows = []
-    for m in METHODS:
-        i, j = INDEX["assisted", budget, m, "gp"], INDEX["raw", budget, m, "gp"]
-        decision = "Assisted" if separated(i, j, bands) else "Raw" if separated(j, i, bands) else "Unresolved"
-        rows.append([m, pct(scores[j]), pct(scores[i]), number(100 * (scores[i] - scores[j])),
-                     *(band_text(bands[k][i, j]) for k in BLOCKS), decision])
-    return table(["GP method", "Raw", "Assisted", "Gap (pp)", "5 days", "20 days", "Supported"], rows)
 
 
 STYLE = """
@@ -422,6 +409,8 @@ nav a:hover,nav a:focus-visible{background:#e5fff6;color:#102e36}.links a{backgr
 header .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 .metrics div{padding:18px 22px;font-size:.88rem}.metrics div+div{border-left:1px solid #dee7e1}
 .metrics strong{display:block;font-size:clamp(1.35rem,2.4vw,2rem);line-height:1.35;letter-spacing:-.035em;color:#103d42}
+details{margin:12px 0;padding:14px 18px;background:#f5f8f7;border-radius:12px}
+summary{cursor:pointer;color:#11554f;font-weight:650}summary:hover{text-decoration:underline}
 .scroll{overflow:auto;max-width:100%;border-radius:12px;border:1px solid #dfe8e4;margin-top:12px}
 .chart{padding:18px}.legend{gap:20px;font-size:.85rem;justify-content:center;margin-top:14px}
 .legend b:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:currentColor;margin-right:7px}
@@ -441,24 +430,23 @@ table{font-size:7pt}td,th{padding:3px}nav{display:none}svg{min-width:0}body{back
 """
 
 
-def report(market, dates, scores, summary, bands, cumulative, draws):
+def report(market, dates, scores, summary, bands, speed, bounds, draws, discovery_panel):
     runs = summary[0]["runs"]
-    sections, links, highlights = [], [], []
+    sections, links, highlights, diagnostics = [], [], [], []
     for b in BUDGETS:
         for t in TRACKS:
-            ranking = ranking_for(t, b, scores)
+            ranking = sorted((INDEX[t, b, m, "gp"] for m in METHODS), key=lambda i: -speed[i])
             leader = ranking[0]
-            tied = [summary[i]["method"] for i in ranking if abs(scores[i] - scores[leader]) < 1e-12]
-            n = sum(separated(i, INDEX[t, b, KEYS[i][2], "random"], bands) for i in ranking)
-            best = ", ".join(tied) if len(tied) <= 3 else f"{len(tied)} methods tied"
-            highlights.append([t.capitalize(), b.capitalize(), best, pct(scores[leader]), f"{n} / {len(METHODS)}"])
+            row = summary[leader]
+            highlights.append([t.capitalize(), b.capitalize(), row["method"], number(row["median_cpu_s"], 3),
+                               number(row["median_evals_s"], 2), number(row["median_distinct_s"], 2),
+                               f"{row['faster_than_gp']} / {len(METHODS)-1}"])
             links.append(f'<a href="#{t}-{b}">{t.capitalize()} · {b}</a>')
-            sections.append(section(t, b, scores, summary, bands, cumulative, dates))
-    control_rows = [[name, pct(scores[REFS[name]])] for name in CONTROLS]
-    primary = ranking_for("raw", BUDGETS[0], scores)
+            sections.append(execution_section(t, b, ranking, summary, bounds))
+            diagnostics.append(economics(t, b, ranking, scores, summary, bands))
+    control_rows = [[m, pct(scores[REFS[m]])] for m in CONTROLS]
     name = escape(market)
     title = " + ".join(LABELS[b] for b in BUDGETS)
-    effects = "".join(f"<h3>{LABELS[b]}</h3>" + assisted_effects(b, bands, scores) for b in BUDGETS)
     hours = sum(r["cpu_seconds"] for r in summary) / 3600
     description = []
     if "count" in BUDGETS:
@@ -468,7 +456,7 @@ def report(market, dates, scores, summary, bands, cumulative, draws):
         description.append("The time comparison gives every search 30 process CPU seconds and includes the computational cost of generating and evaluating candidates.")
     return f"""<!doctype html>
     <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{name} | {title} | Genetic strategy discovery</title><style>{STYLE}</style></head>
+    <title>{name} | {title} | Genetic search benchmark</title><style>{STYLE}</style></head>
     <body><main>
       <header>
         <small>{name} / {title}</small>
@@ -481,43 +469,49 @@ def report(market, dates, scores, summary, bands, cumulative, draws):
           <div><small>CPU hours</small><strong>{number(hours)}</strong>search time</div>
           <div><small>Final window</small><strong>{len(dates)}</strong>trading days</div>
         </div>
-        <nav>{' '.join(links)}<a href="#inputs">Input effects</a><a href="#inference">Inference</a></nav>
+        <nav>{'<a href="#discovery">Discovery</a>' if discovery_panel else ''}{' '.join(links)}
+        <a href="#execution">Execution</a><a href="#replay">Replay</a></nav>
       </header>
-      <section>
-        <small>Raw inputs / {LABELS[BUDGETS[0]]}</small>
-        <h2>Highest median after costs <em>{pct(scores[primary[0]])}</em></h2>
-        <p class="finding">{verdict(primary, bands)}</p>
-        {table(["Inputs", "Budget", "Highest median", "Net C", "Methods beating random"], highlights)}
-        <p>Each row ranks methods by the median return of the strategies they selected before the final
-        evaluation window C. The last column counts supported advantages over matched random search.</p>
+      {discovery_panel}
+      <section id="execution">
+        <small>Secondary analysis / search performance</small>
+        <h2>How much work fits in the budget?</h2>
+        <p>Raw programs receive 16 features including price changes, spread, volume and session timing.
+        Assisted programs also receive 16 technical features derived from the same observation window.</p>
         <p>{' '.join(description)}</p>
-        <div class="metrics">
-          <div><small>A / 2023 to 2024</small><strong>Search</strong>Generate and score programs on historical prices.</div>
-          <div><small>B / 2025</small><strong>Selection</strong>Choose at most one program per run.</div>
-          <div><small>C / 2026</small><strong>Replay</strong>Measure the frozen choices after modeled costs.</div>
-        </div>
+        {table(["Inputs", "Budget", "Fastest GP", "CPU s", "Outputs/CPU s", "Distinct/CPU s", "Faster than"], highlights)}
+        <p>Each row identifies the fastest median search. Time includes the first-hit checks on B.
+        The final column counts rivals with a supported speed
+        difference. These measurements include all searches on 2023 and 2024 data, including runs that find
+        no qualifying strategy. CPU time and memory are specific to this implementation and workload.</p>
+        <h3>Uncertainty in execution speed</h3>
+        <p>For each of {draws:,} paired bootstrap draws, all methods and random controls share the same resampled
+        seed indices. The statistic is a difference of medians. At fixed time, the first method's advantage is
+        its additional outputs per CPU second. At fixed count, the advantage is CPU seconds saved.</p>
+        <p>We use the {100 * CONFIDENCE:g}th percentile of the maximum absolute centered difference scaled by its
+        bootstrap standard deviation. Within each budget this covers 182 comparisons, comprising 78 GP pairs and
+        13 matched random controls on each of two input tracks. This splits a 5% family error allowance across two
+        budgets. A band crossing zero or a degenerate standard error leaves the difference unresolved.</p>
+      </section>
+      {''.join(sections)}
+      <section id="replay">
+        <small>Secondary diagnostics / historical simulation</small>
+        <h2>What happened during replay?</h2>
+        <p>The tables retain the execution ranking. These are whole-market finalists selected separately from
+        the six first-hit selections. Search takes place on A, selection on B during 2025 and
+        simulated replay on C from {dates[0]} to {dates[-1]}. Rejected searches preserve cash.
+        Net C, drawdown and stress refer to medians. Decision time in nanoseconds applies to admitted programs only.
+        The final columns give simultaneous intervals for GP minus random return in percentage points.</p>
+        {''.join(diagnostics)}
         <h3>Fixed references</h3>{table(["Reference", "Net C"], control_rows)}
         <p>Cash stays flat. Hold is a fully funded price reference from the first ask to the last bid, with
         modeled dealing costs and overnight exposure, excluding carry and dividends. Trend holds a long position
-        after a positive 15-minute move and stays flat otherwise. A negative return represents a simulated loss,
-        including when the method ranks first.</p>
-      </section>
-      {''.join(sections)}
-      <section id="inputs"><small>Input effects</small><h2>Do indicators help?</h2>
-        <p>Raw programs receive 16 features including price changes, spread, volume and session timing.
-        Assisted programs also receive 16 technical features derived from the same observation window.</p>
-        <p>Assisted minus raw median net return for the same method. The paired comparisons retain common market days and seed identifiers.</p>
-        {effects}
-      </section>
-      <section id="inference"><small>Methods and limitations</small><h2>Reading the evidence</h2>
+        after a positive 15-minute move and stays flat otherwise.</p>
         <p>The historical replay uses Dukascopy minute bid and ask candles with decisions every 15 minutes.
         The simulation models execution at minute boundaries and charges half the quoted spread plus a
         0.35 basis point allowance per side on traded value. Positions close within the session. Intraminute
         prices and executable liquidity remain unknown.</p>
-        <p>Search takes place on A. The selection rule uses B before the final replay on C.
-        Every seed contributes to the primary score. A rejected search earns the cash return.
-        Scores use cumulative returns over the common C window, without annualization.</p>
-        <p>Each of {draws:,} paired bootstrap draws resamples seed indices with replacement and circular
+        <p>The separate return analysis uses {draws:,} bootstrap draws of paired seed indices and circular
         blocks of consecutive trading days, using identical picks for every search and reference. Daily returns
         compound within each seed before taking the median. Seed replication measures sensitivity to search
         randomness. All runs share a single market history.</p>
@@ -531,9 +525,8 @@ def report(market, dates, scores, summary, bands, cumulative, draws):
         <p>Inference is conditional on the fitted programs and the observed market period. Blocks resample simulated
         daily returns. They do not reconstruct order placement on a new price path.
         The interval exercise does not remove prior exposure to historical prices, guarantee future profit
-        or establish that a positive difference is economically material. A separate forward period is required
-        to confirm a deployment decision.</p>
-        <nav class="links"><a href="summary.csv">Group statistics</a><a href="intervals.csv">All comparisons</a>
+        or establish that a positive difference is economically material.</p>
+        <nav class="links"><a href="discovery-summary.csv">Discovery by regime</a><a href="summary.csv">Group statistics</a><a href="intervals.csv">Return comparisons</a>
         <a href="results.csv">Seed outcomes</a><a href="daily.csv">Daily returns</a></nav>
       </section>
     </main></body></html>"""
@@ -561,7 +554,10 @@ def main():
         for b in BUDGETS:
             pairs = [(i, j) for i, j in contrasts() if KEYS[i][1] == b]
             bands[length].update(simultaneous(scores, sample, pairs))
-    html = report(args.market, dates, scores, summary, bands, cumulative, args.draws)
+    speed, bounds = speed_bands(stats, summary, args.draws)
+    fragment = root / "discovery.html"
+    discovery_panel = fragment.read_text(encoding="utf-8") if fragment.is_file() else ""
+    html = report(args.market, dates, scores, summary, bands, speed, bounds, args.draws, discovery_panel)
     write_csv(root / "summary.csv", summary)
     write_csv(root / "intervals.csv", interval_rows(bands))
     (root / "report.html").write_text(html, encoding="utf-8")

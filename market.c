@@ -41,6 +41,20 @@ void load(Market *m,char part) {
         m->end[m->days-1]=m->n;
     }
     if (ferror(f) || !m->days || fclose(f)) fail("Cannot load market");
+    memcpy(name+2,"reg",4);
+    FILE *reg=fopen(name,"rb");
+    if (!reg || fread(m->regime,1,m->days,reg)!=(size_t)m->days || fgetc(reg)!=EOF ||
+        ferror(reg) || fclose(reg)) fail("Missing regime labels");
+    uint32_t month[REGIMES]={0};
+    for (int d=m->days-1;d>=0;--d) {
+        int id=m->regime[d]-1;
+        if (id<0) continue;
+        if (id>=REGIMES) fail("Unknown regime");
+        m->month_end[d]=month[id]!=m->date[d]/100;
+        month[id]=m->date[d]/100;
+        ++m->sessions[id];
+    }
+    for (int id=0;id<REGIMES;++id) if (m->sessions[id]<2) fail("Insufficient regime observations");
 }
 
 bool valid(const Program *p,int features) {
@@ -135,14 +149,30 @@ static inline void trade(Account *a,double exposure,double mid,double next,doubl
     mark(a);
 }
 
-void simulate(const Market *m,const Genome *g,int method,int count,Score *scores,Series *series,double cost) {
+static void finish_day(Account *a,bool end) {
+    if (!(a->equity>0) || !isfinite(a->equity)) fail("Non-positive NAV");
+    a->active+=a->touched;
+    a->touched=false;
+    if (end) {
+        double ret=a->equity/a->month_open-1;
+        if (ret<a->worst) a->worst=ret;
+        a->month_open=a->equity;
+    }
+}
+
+void simulate(const Market *m,const Genome *g,int method,int count,Score *scores,Series *series,double cost,Conditional *conditions) {
     Program p=g->p;
     double values[LIMIT]={0},mem[LIMIT];
     Account ac[OUTPUTS]={0};
-    for (int k=0;k<count;++k)
+    Account grouped[REGIMES][OUTPUTS];
+    for (int k=0;k<count;++k) {
         ac[k]=(Account){.equity=1,.peak=1,.month_open=1,.worst=1};
+        if (conditions) for (int j=0;j<REGIMES;++j) grouped[j][k]=ac[k];
+    }
     int i=0;
     for (int d=0;d<m->days;++d) {
+        int id=m->regime[d]-1;
+        Account *part=conditions && id>=0 ? grouped[id] : NULL;
         if (method==SMCGP) p=g->p;
         memset(mem,0,p.n*sizeof(double));
         double opening[OUTPUTS];
@@ -159,22 +189,17 @@ void simulate(const Market *m,const Genome *g,int method,int count,Score *scores
             for (int k=0;k<count;++k) {
                 int out=count==1 ? g->chosen : k;
                 trade(&ac[k],values[p.out[out]],mid,next,fee,close_fee,last);
+                if (part) trade(&part[k],values[p.out[out]],mid,next,fee,close_fee,last);
             }
         }
         for (int k=0;k<count;++k) {
             Account *a=&ac[k];
-            if (!(a->equity>0) || !isfinite(a->equity)) fail("Non-positive NAV");
+            finish_day(a,d+1==m->days || m->date[d]/100!=m->date[d+1]/100);
+            if (part) finish_day(&part[k],m->month_end[d]);
             double net=a->equity/opening[k]-1;
-            a->active+=a->touched;
-            a->touched=false;
             a->sum+=net;
             a->sq+=net*net;
             if (series) series[k].ret[d]=net;
-            if (d+1==m->days || m->date[d]/100!=m->date[d+1]/100) {
-                double ret=a->equity/a->month_open-1;
-                if (ret<a->worst) a->worst=ret;
-                a->month_open=a->equity;
-            }
         }
     }
     for (int k=0;k<count;++k) {
@@ -183,6 +208,10 @@ void simulate(const Market *m,const Genome *g,int method,int count,Score *scores
         int root=p.out[count==1 ? g->chosen : k];
         scores[k]=(Score){a->equity-1,a->dd,var>0?avg*sqrt(252/var):NAN,a->worst,
             a->cost,a->trades,a->active,method==SMCGP?p.n:live_size(&p,root)};
+        if (conditions) for (int j=0;j<REGIMES;++j) {
+            Account *x=&grouped[j][k];
+            conditions[k].r[j]=(Score){x->equity-1,x->dd,NAN,x->worst,x->cost,x->trades,x->active,scores[k].size};
+        }
     }
 }
 

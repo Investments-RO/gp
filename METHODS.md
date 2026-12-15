@@ -4,7 +4,7 @@
 
 What happens when two strategies share a useful idea? A tree can pass a whole rule to its offspring. A graph can reuse the same calculation in several places. A semantic operator can blend both parents' signals, changing the weight with market conditions.
 
-All thirteen methods face the same decision. Given the information available now, **how much exposure should the strategy take next?** The experiment measures what each search process can discover within a fixed budget.
+All thirteen methods face the same decision. Given the information available now, **how much exposure should the strategy take next?** The experiment measures how quickly each method discovers a strategy meeting a specified condition. [The protocol](PROTOCOL.md) separates this question from execution speed and historical returns.
 
 | Start with a question | Explore the methods |
 |:--|:--|
@@ -19,7 +19,7 @@ All thirteen methods face the same decision. Given the information available now
 
 **Each method has its own random control.** The control keeps that method's initial program generator and draws fresh candidates throughout the search. Its evolutionary counterpart can also inherit and modify previous candidates. Both face the same input track, trading costs, selection rules and evaluation period. This comparison asks how much the evolutionary operators add to the opportunities already present in the representation.
 
-**Read the two budgets together.** Equal CPU time rewards efficient search and execution. Equal strategy evaluations show how much each search extracts from a fixed number of opportunities. MEP illustrates the difference. Its chromosome can share calculations across 24 candidate outputs, each of which can propose a different trade.
+**Execution speed is a secondary comparison.** The time budget measures outputs per CPU second over 30 seconds. The count budget measures CPU time to score 2,400 outputs. Each ranking uses the median of 100 searches, with raw and assisted inputs reported separately. An implementation can process many candidates quickly yet need more time to find an eligible solution.
 
 **The scope is deliberately specific.** These are C17 implementations adapted to a [shared instruction set](gp.h) with a 128-node ceiling. Some entries differ in their representation, others in how they create offspring. The papers explain the ideas behind each entry. The performance figures apply to the particular choices below.
 
@@ -59,7 +59,7 @@ An overwrite can make a long stretch of code inactive. The experiment measures t
 
 Every position defines an expression. A later expression can reuse any earlier one. The search can therefore consider both a simple signal and a more elaborate rule built from it in the same pass.
 
-The 24 outputs share a calculation history. They can be highly correlated or even identical. Their count measures opportunities to score a strategy, while the diversity statistics address how often the search finds something distinct.
+The 24 outputs share a calculation history. They can be highly correlated or even identical. At 2,400 evaluations, MEP scores 100 chromosomes while a single-output method scores 2,400. Both simulate 2,400 accounts. The [workload counters](PROTOCOL.md#what-counts-as-one-evaluation) show how much of the calculation MEP shares.
 
 [Mihai Oltean, *Multi Expression Programming: An In-Depth Description* (2006)](https://mepx.org/mep2006.pdf) · [Implementation](graphs.c)
 

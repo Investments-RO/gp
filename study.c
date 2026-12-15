@@ -7,15 +7,24 @@
 
 enum { POP=64, FINAL=20, COUNT=2400, SECONDS=30 };
 typedef struct { unsigned char bytes[16]; } Digest;
-typedef struct { Genome g; Score score; Digest fingerprint; } Candidate;
+typedef struct { Genome g; Score score; Digest fingerprint; Conditional conditions; } Candidate;
+typedef struct {
+    Genome g;
+    double seconds;
+    uint64_t evals,attempts;
+    bool inherited;
+    Score train,validation,stress;
+} Arrival;
 typedef struct {
     int method,assisted,random,seed,timed;
     uint64_t evals,distinct,invalid,attempts;
-    double seconds,discovery;
-    long rss;
+    uint64_t nodes;
+    double seconds,discovery,wall_s;
+    long rss,search_kb;
     Candidate winner;
     Score validation;
     int admitted;
+    Arrival first[REGIMES];
 } Decision;
 static const char *methods[METHODS]={"Tree GP","STGP","LGP","MEP","GEP","CGP","PDGP","GE",
     "TAG3P","PushGP","GSGP","Meta-GP","SMCGP"};
@@ -58,8 +67,8 @@ static void record(Decision *d,const Genome *g,Digest *ids) {
     }
 }
 
-static bool eligible(Score s,const Market *m) {
-    return s.net>0 && s.dd<=.15 && 10*s.active>=m->days;
+static bool eligible(Score s,int days) {
+    return s.net>0 && s.dd<=.15 && 10*s.active>=days;
 }
 
 static bool ahead(Score s,Score other) {
@@ -80,13 +89,13 @@ static bool prefer(Score x,Score y,Rng *r) {
     return rnd(r,2) ? ahead(x,y) : rnd(r,2)!=0;
 }
 
-static int choose(Rng *r,bool best) {
+static int choose(Rng *r,bool best,int goal) {
     int i=rnd(r,np),j=rnd(r,np);
-    return prefer(pool[i].score,pool[j].score,r)==best ? i : j;
+    return prefer(pool[i].conditions.r[goal],pool[j].conditions.r[goal],r)==best ? i : j;
 }
 
 static void archive(Decision *d,const Genome *g,int k,Score s,const Digest *id,double elapsed) {
-    if (!eligible(s,&a)) return;
+    if (!eligible(s,a.days)) return;
     if (d->discovery<0) d->discovery=elapsed;
     if (nf==FINAL && !ahead(s,finalists[FINAL-1].score)) return;
     int index=0;
@@ -109,6 +118,44 @@ static void archive(Decision *d,const Genome *g,int k,Score s,const Digest *id,d
     finalists[index].g.chosen=k;
 }
 
+static double wall(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t)) fail("Monotonic clock unavailable");
+    return t.tv_sec+1e-9*t.tv_nsec;
+}
+
+static void discover(Decision *d,const Genome *g,const Conditional *train,double start,bool inherited) {
+    bool pending=false;
+    int n=g->p.count;
+    for (int j=0;j<REGIMES;++j) if (!d->first[j].evals)
+        for (int k=0;k<n;++k) if (eligible(train[k].r[j],a.sessions[j])) pending=true;
+    if (!pending) return;
+    Conditional validation[OUTPUTS],stress[OUTPUTS];
+    Score all[OUTPUTS];
+    simulate(&b,g,d->method,n,all,NULL,1,validation);
+    simulate(&b,g,d->method,n,all,NULL,2,stress);
+    double elapsed=cpu()-start;
+    if (d->timed && elapsed>SECONDS) return;
+    for (int j=0;j<REGIMES;++j) {
+        Arrival *x=&d->first[j];
+        if (x->evals) continue;
+        for (int k=0;k<n;++k) {
+            if (!eligible(train[k].r[j],a.sessions[j])) continue;
+            ++x->attempts;
+            if (!eligible(validation[k].r[j],b.sessions[j]) || !eligible(stress[k].r[j],b.sessions[j])) continue;
+            x->g=*g;
+            x->g.chosen=k;
+            x->seconds=elapsed;
+            x->evals=d->evals;
+            x->inherited=inherited;
+            x->train=train[k].r[j];
+            x->validation=validation[k].r[j];
+            x->stress=stress[k].r[j];
+            break;
+        }
+    }
+}
+
 static void search(Decision *d,const char *prefix) {
     char name[256];
     snprintf(name,sizeof name,"%s.progress",prefix);
@@ -120,13 +167,14 @@ static void search(Decision *d,const char *prefix) {
     Rng r={UINT64_C(0xbec9a35172f981d1) ^ ((uint64_t)(d->seed+1)*UINT64_C(0x9e3779b97f4a7c15))};
     const int m=d->method, inputs=d->assisted ? 32 : 16;
     d->discovery=-1;
-    double start=cpu();
+    double began=wall(),start=cpu();
     while (d->timed ? d->seconds<SECONDS : d->evals<COUNT) {
+        int goal=(d->attempts+d->seed)%REGIMES;
         Genome g={0};
         const Genome *mother=NULL,*father=NULL;
         if (!d->random && np==POP && rnd(&r,10)) {
-            mother=&pool[choose(&r,true)].g;
-            father=&pool[choose(&r,true)].g;
+            mother=&pool[choose(&r,true,goal)].g;
+            father=&pool[choose(&r,true,goal)].g;
         }
         ++d->attempts;
         bool ok=(m==TREE || m==STGP || m==GE || m==TAG3P || m==GSGP || m==META ?
@@ -134,22 +182,26 @@ static void search(Decision *d,const char *prefix) {
         if (ok && !valid(&g.p,inputs)) fail("Malformed compiled program");
         if (ok) {
             Score scores[OUTPUTS];
-            simulate(&a,&g,m,g.p.count,scores,NULL,1);
+            Conditional train[OUTPUTS];
+            simulate(&a,&g,m,g.p.count,scores,NULL,1,train);
+            d->nodes+=(uint64_t)g.p.n*a.n;
             Digest ids[OUTPUTS];
             record(d,&g,ids);
             double elapsed=cpu()-start;
+            discover(d,&g,train,start,mother!=NULL);
             int best=0;
             for (int k=0;k<g.p.count;++k) {
                 archive(d,&g,k,scores[k],&ids[k],elapsed);
-                if (ahead(scores[k],scores[best])) best=k;
+                if (ahead(train[k].r[goal],train[best].r[goal])) best=k;
             }
             if (!d->random) {
                 g.chosen=best;
                 int slot;
                 if (np<POP) slot=np++;
-                else slot=choose(&r,false);
-                if (np<POP || pool[slot].g.p.n==0 || prefer(scores[best],pool[slot].score,&r))
-                    pool[slot]=(Candidate){g,scores[best],ids[best]};
+                else slot=choose(&r,false,goal);
+                if (np<POP || pool[slot].g.p.n==0 ||
+                    prefer(train[best].r[goal],pool[slot].conditions.r[goal],&r))
+                    pool[slot]=(Candidate){g,scores[best],ids[best],train[best]};
             }
         } else ++d->invalid;
         d->seconds=cpu()-start;
@@ -161,6 +213,10 @@ static void search(Decision *d,const char *prefix) {
             fflush(progress);
         }
     }
+    d->wall_s=wall()-began;
+    struct rusage usage;
+    if (getrusage(RUSAGE_SELF,&usage)) fail("Missing search resource counters");
+    d->search_kb=usage.ru_maxrss;
     if (ferror(progress) || fclose(progress)) fail("Cannot record learning curve");
     if (!d->timed && d->evals!=COUNT) fail("Unequal evaluations");
     qsort(seen,d->evals,sizeof(Digest),compare);
@@ -174,8 +230,8 @@ static void search(Decision *d,const char *prefix) {
     for (int i=0;i<nf;++i) {
         Score s;
         Candidate *x=&finalists[i];
-        simulate(&b,&x->g,m,1,&s,NULL,1);
-        bool pass=eligible(s,&b);
+        simulate(&b,&x->g,m,1,&s,NULL,1,NULL);
+        bool pass=eligible(s,b.days);
         fprintf(audit,"%d,",i+1);
         for (int j=0;j<16;++j) fprintf(audit,"%02x",x->fingerprint.bytes[j]);
         fprintf(audit,",%.17g,%.17g,%d,%.17g,%.17g,%d,%d,%d\n",x->score.net,x->score.dd,
@@ -187,7 +243,6 @@ static void search(Decision *d,const char *prefix) {
         }
     }
     if (ferror(audit) || fclose(audit)) fail("Cannot save finalists");
-    struct rusage usage;
     if (getrusage(RUSAGE_SELF,&usage)) fail("Missing resource counters");
     d->rss=usage.ru_maxrss;
     char target[256];
@@ -228,14 +283,36 @@ static void controls(FILE *out) {
     Score s;
     g.p=(Program){.n=3,.count=1,.out={2},.node={{.op=INPUT},{.op=CONST},
         {.op=GT,.a=0,.b=1}}};
-    simulate(&c,&g,TREE,1,&s,&series,1);
+    simulate(&c,&g,TREE,1,&s,&series,1,NULL);
     daily(out,NULL,"Trend",&series);
 }
 
-static void score_file(const char *file,FILE *results,FILE *returns,FILE *programs) {
+static void report_arrivals(FILE *out,const Decision *d) {
+    for (int j=0;j<REGIMES;++j) {
+        const Arrival *x=&d->first[j];
+        Conditional base={0},stress={0};
+        bool confirmed=false;
+        if (x->evals) {
+            Score unused;
+            if (!valid(&x->g.p,d->assisted?32:16) || x->g.chosen<0 || x->g.chosen>=x->g.p.count)
+                fail("Invalid discovery");
+            simulate(&c,&x->g,d->method,1,&unused,NULL,1,&base);
+            simulate(&c,&x->g,d->method,1,&unused,NULL,2,&stress);
+            confirmed=eligible(base.r[j],c.sessions[j]) && eligible(stress.r[j],c.sessions[j]);
+        }
+        prefix(out,d);
+        fprintf(out,"%d,%d,%.15g,%"PRId64",%"PRIu64",%.17g,%.17g,%.17g,%.17g,%.17g,%d,%d\n",
+                j+1,x->evals>0,x->evals?x->seconds:-1.,x->evals?(int64_t)x->evals:INT64_C(-1),
+                x->attempts,x->train.net,x->validation.net,x->stress.net,base.r[j].net,
+                stress.r[j].net,confirmed,x->inherited);
+    }
+}
+
+static void score_file(const char *file,FILE *results,FILE *returns,FILE *programs,FILE *arrivals) {
     Decision d;
     FILE *fp=fopen(file,"rb");
     if (!fp || fread(&d,sizeof d,1,fp)!=1 || fgetc(fp)!=EOF || fclose(fp)) fail("Invalid selection");
+    report_arrivals(arrivals,&d);
     Series series={0};
     Score s={.sharpe=NAN},stress={0};
     double ns=0;
@@ -243,8 +320,8 @@ static void score_file(const char *file,FILE *results,FILE *returns,FILE *progra
         Genome *g=&d.winner.g;
         if (!valid(&g->p,d.assisted?32:16) || g->chosen<0 || g->chosen>=g->p.count)
             fail("Invalid frozen program");
-        simulate(&c,g,d.method,1,&s,&series,1);
-        simulate(&c,g,d.method,1,&stress,NULL,2);
+        simulate(&c,g,d.method,1,&s,&series,1,NULL);
+        simulate(&c,g,d.method,1,&stress,NULL,2,NULL);
         ns=latency(&c,g,d.method);
         prefix(programs,&d);
         fprintf(programs,"%d,",g->p.out[g->chosen]);
@@ -259,9 +336,10 @@ static void score_file(const char *file,FILE *results,FILE *returns,FILE *progra
     }
     daily(returns,&d,NULL,&series);
     prefix(results,&d);
-    fprintf(results,"%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%d,%"PRIu64",%"PRIu64",%"PRIu64",%"PRIu64",%.12g,%.12g,%ld,%d,%.12g,%d\n",
+    fprintf(results,"%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%d,%"PRIu64",%"PRIu64",%"PRIu64",%"PRIu64",%.12g,%.12g,%ld,%d,%.12g,%d,%.12g,%ld,%"PRIu64",%"PRIu64"\n",
             d.winner.score.net,d.validation.net,s.net,s.dd,s.sharpe,stress.net,s.trades,d.evals,
-            d.distinct,d.invalid,d.attempts,d.seconds,ns,d.rss,s.size,d.discovery,d.admitted);
+            d.distinct,d.invalid,d.attempts,d.seconds,ns,d.rss,s.size,d.discovery,d.admitted,
+            d.wall_s,d.search_kb,d.evals*(uint64_t)a.n,d.nodes);
 }
 
 static int number(const char *s,int max) {
@@ -282,11 +360,14 @@ int main(int argc,char **argv) {
         return 0;
     }
     if (argc!=3 || strcmp(argv[1],"score")) fail("Expected search or score");
+    load(&a,'A');
     load(&c,'C');
     if (chdir(argv[2])) fail("Missing release directory");
     FILE *out=fopen("results.csv","w"),*ret=fopen("daily.csv","w"),*programs=fopen("programs.csv","w");
-    if (!out || !ret || !programs) fail("Cannot save returns");
-    fprintf(out,"track,method,mode,seed,budget,a,b,c,dd,sharpe,stress,trades,evals,unique,invalid,attempts,seconds,latency_ns,rss_kb,complexity,discovery_s,admitted\n");
+    FILE *arrivals=fopen("discovery.csv","w");
+    if (!out || !ret || !programs || !arrivals) fail("Cannot save returns");
+    fprintf(arrivals,"track,method,mode,seed,budget,regime,hit,seconds,evals,attempts,a,b,b_stress,c,c_stress,confirmed,inherited\n");
+    fprintf(out,"track,method,mode,seed,budget,a,b,c,dd,sharpe,stress,trades,evals,unique,invalid,attempts,seconds,latency_ns,rss_kb,complexity,discovery_s,admitted,wall_s,search_kb,bar_steps,nodes\n");
     fprintf(ret,"track,method,mode,seed,budget,day,ret\n");
     fprintf(programs,"track,method,mode,seed,budget,root,nodes,modifiers\n");
     controls(ret);
@@ -294,10 +375,10 @@ int main(int argc,char **argv) {
     int count=0;
     while (fgets(path,sizeof path,stdin)) {
         path[strcspn(path,"\r\n")]=0;
-        score_file(path,out,ret,programs);
+        score_file(path,out,ret,programs,arrivals);
         ++count;
     }
     if (count!=5200 || ferror(stdin) || ferror(out) || ferror(ret) || ferror(programs) ||
-        fclose(out) || fclose(ret) || fclose(programs)) fail("Incomplete release");
+        ferror(arrivals) || fclose(out) || fclose(ret) || fclose(programs) || fclose(arrivals)) fail("Incomplete release");
     return 0;
 }

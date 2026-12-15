@@ -1,7 +1,7 @@
 """Publish aggregate reports. Raw market inputs stay on the research server."""
 import base64
 import csv
-import gzip
+import lzma
 from html import escape
 from io import StringIO
 import json
@@ -13,7 +13,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
 OUT = PROJECT / "_site"
-FILES = ("report.html", "summary.csv", "intervals.csv")
+FILES = ("report.html", "summary.csv", "intervals.csv", "discovery-summary.csv")
 METHODS = (
     ("Tree GP", "Exchange branches of an expression tree."),
     ("STGP", "Keep numerical and logical operations type compatible."),
@@ -41,7 +41,17 @@ def package(root):
     data["report.html"] = data["report.html"].replace(
         '<a href="results.csv">Seed outcomes</a><a href="daily.csv">Daily returns</a>',
         '<a href="../">Study overview</a><a href="https://github.com/Investments-RO/gp">Source code</a>')
-    return base64.b64encode(gzip.compress(json.dumps(data, ensure_ascii=False).encode(), 9, mtime=0)).decode()
+    compact = StringIO()
+    columns = ("track","budget","regime","condition","method","mode","seeds","unit","mean_cost",
+               "hit_rate","confirmed_rate","inherited_rate","median_seconds_confirmed",
+               "median_evals_confirmed","saved_vs_random","random_lower","random_upper")
+    writer = csv.DictWriter(compact, fieldnames=columns)
+    writer.writeheader()
+    for row in csv.DictReader(StringIO(data["discovery-summary.csv"])):
+        writer.writerow({key: row[key] if key in columns[:8] or not row[key] else format(float(row[key]),".7g")
+                         for key in columns})
+    data["discovery-summary.csv"] = compact.getvalue()
+    return base64.b64encode(lzma.compress(json.dumps(data, ensure_ascii=False).encode())).decode()
 
 
 def panel(budget):
@@ -49,7 +59,7 @@ def panel(budget):
     contents = "".join(os.environ.get(prefix+str(i), "").strip() for i in range(3))
     if not contents:
         return '<span class="pill">Awaiting results</span>', ""
-    payload = json.loads(gzip.decompress(base64.b64decode(contents, validate=True)))
+    payload = json.loads(lzma.decompress(base64.b64decode(contents, validate=True)))
     if set(payload) != set(FILES):
         raise ValueError("Unexpected report contents")
     groups = list(csv.DictReader(StringIO(payload["summary.csv"])))
@@ -60,6 +70,8 @@ def panel(budget):
         raise ValueError("Incomplete search results")
     if len(list(csv.DictReader(StringIO(payload["intervals.csv"])))) != 546:
         raise ValueError("Incomplete inference")
+    if len(list(csv.DictReader(StringIO(payload["discovery-summary.csv"])))) != 364:
+        raise ValueError("Incomplete discovery comparison")
     folder = OUT / budget
     folder.mkdir(exist_ok=True)
     for name in FILES:

@@ -8,11 +8,11 @@
   <a href="PROTOCOL.md#07-reproduce-the-experiment">Reproduce</a>
 </p>
 
-# The trading strategy a search actually picks
+# Which generator gets there first?
 
-Give a computer a market history and 30 seconds to invent a trading strategy. It can try thousands of ideas. **Which one does it trust with the next year?**
+Give thirteen generators the same market history and **30 CPU seconds**. Which one finds a qualifying strategy fastest when the market opens lower and volatility is high? Does the same method win in a quiet, rising market?
 
-We put thirteen families of genetic programming through the same decision. For every evolutionary search, a companion generator draws fresh random programs from the same starting distribution. If evolution adds value, it should show up in the difference between those two outcomes.
+Every search faces six market conditions. Each has a companion generator drawing fresh random programs from the same starting distribution. If evolution adds value, it should reach a durable result earlier or more often than its random counterpart.
 
 > [!IMPORTANT]
 > **Publication status.** [The results page](https://investments-ro.github.io/gp/#results) tracks each comparison separately. A report appears only after every search in its group has made a selection, the historical replay has finished and the uncertainty intervals have been calculated. All figures below describe the experimental design.
@@ -23,9 +23,17 @@ We put thirteen families of genetic programming through the same decision. For e
 
 ## 01 What does evolution add?
 
-A generator can look exceptional when someone picks its single best result after seeing the market. Our primary score measures the **median return after costs across 100 independent starts**. A run that finds no eligible strategy holds cash and contributes zero.
+We time the **first** strategy that clears the historical requirements in each regime. Its choice is frozen. If it also passes in 2026, the clock reading counts. A missing strategy or failed confirmation costs the entire allowance. Lower average cost across six equally weighted regimes and 100 starts is better.
 
-[![The three chronological windows for search, selection and historical evaluation](figures/protocol.svg)](PROTOCOL.md#02-the-three-windows)
+| Opening direction at 09:45 New York | Low volatility | High volatility |
+|:--|:--|:--|
+| Falling | Down · low | Down · high |
+| Sideways | Flat · low | Flat · high |
+| Rising | Up · low | Up · high |
+
+An eligible program earns a positive net return, stays within 15% drawdown and trades on at least 10% of the regime's sessions. It must pass in 2023–24, repeat in 2025 and survive the 2026 replay. Both later periods also require a pass with doubled trading costs. The opening label uses only the first 15 minutes and the preceding twenty valid openings.
+
+[![The three chronological windows for discovery and confirmation](figures/protocol.svg)](PROTOCOL.md#02-the-three-windows)
 
 A program makes one decision every 15 minutes. It can trade short, stay in cash or go long, including fractional exposure. Every decision uses the preceding market window. The strategy closes its position within the session.
 
@@ -33,19 +41,19 @@ A program makes one decision every 15 minutes. It can trade short, stay in cash 
 |:--|:--|:--|
 | Does inheritance help? | Evolution vs. its own random generator | A repeatable advantage after costs |
 | Do indicators help? | 16 raw inputs vs. the same inputs plus 16 indicators | Improvement on unseen dates |
-| Can good ideas survive friction? | Base costs vs. doubled costs | A positive result after wider costs |
+| Can good ideas survive friction? | Base costs vs. doubled costs | A positive result after higher costs |
 | Does more speed buy better strategies? | Equal evaluation count vs. equal CPU time | How the ranking changes with the budget |
-| How bad can a typical failure be? | Median vs. lower-decile returns | Downside hidden by the headline result |
+| Did evolution find it? | Inherited offspring vs. fresh draws | How often the first confirmed hit came from parents |
 
 ## 02 Two ways to compete
 
 ### 12,480,000 strategy evaluations　 /　 Equal count
 
-Each of 5,200 searches receives **2,400 scored outputs**. A single Multi Expression Programming chromosome supplies 24 outputs, so it consumes 24 opportunities. Repeated expressions still consume their share. This comparison measures the return on a fixed number of ideas.
+Each of 5,200 searches receives **2,400 scored outputs**. A single Multi Expression Programming chromosome supplies 24 outputs, so it consumes 24 opportunities. Repeated expressions still consume their share. The count score measures how many ideas a method needs to make a confirmed discovery.
 
 ### 30 seconds per search　 /　 Equal time
 
-Every generator receives **30 process CPU seconds per search**. A fast representation can evaluate more ideas. A slower one can spend more effort on each candidate. Progress at 1, 5, 10, 20 and 30 seconds records how discovery unfolds. Raw inputs under this budget form the primary comparison.
+Every generator receives **30 process CPU seconds per search**, shared across all six conditions. Timing includes the qualification checks. Progress at 1, 5, 10, 20 and 30 seconds records how discovery unfolds. Raw inputs under this budget form the primary comparison. We also report unpenalized discovery times among successes and the number of programs evaluated per second.
 
 [See the results and availability of both comparisons →](https://investments-ro.github.io/gp/#results)
 
@@ -65,9 +73,9 @@ Every generator receives **30 process CPU seconds per search**. A fast represent
 
 ## 04 What would convince us?
 
-The method with the highest median is the numerical leader. To establish a unique advantage, it must clear the other twelve methods on the same track, its matched random generator, cash, a trend rule and passive exposure. The reports display **273 comparisons per budget**, with 10,000 paired bootstrap draws at each of two block lengths.
+The method with the lowest average discovery cost is the numerical leader. To establish an advantage, it must clear the other twelve methods on the same track and its own random generator. The reports examine **1,274 discovery contrasts per budget** with 10,000 paired bootstrap draws. A result found before the first offspring exists is credited to initialization.
 
-A lead that disappears under one of the block lengths stays unresolved. All 100 starts share the same historical market. They help estimate search variability, while a future market period is still needed for independent confirmation.
+All 100 starts share the same market history. They help estimate search variability. Confirmation on historical data cannot demonstrate future profitability. Separate tables report execution speed, memory, market returns and risk.
 
 [Read the decision rule and uncertainty analysis →](PROTOCOL.md#06-evidence-and-uncertainty)
 
@@ -78,7 +86,7 @@ A lead that disappears under one of the block lengths stays unresolved. All 100 
 | Historical prices | [Dukascopy minute candles](quotes.py) · [Causal features and coverage](features.py) |
 | C17 search | [Instruction set](gp.h) · [Trees and grammars](trees.c) · [Graphs, linear programs and stacks](graphs.c) |
 | Execution | [Exposure, dealing costs and equity accounting](market.c) |
-| Selection | [Pareto tournaments, finalist screening and historical replay](study.c) |
+| Discovery | [First-hit clocks and Pareto selection](study.c) · [Regime rankings](discovery.py) |
 | Reproduction | [Coordinator](run.py) · [Build instructions](PROTOCOL.md#07-reproduce-the-experiment) |
 | Evidence | [Bootstrap inference and chart generation](report.py) · [Study dashboard](https://investments-ro.github.io/gp/) |
 
