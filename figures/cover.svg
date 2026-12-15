@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="626" viewBox="0 0 1440 626" role="img" aria-labelledby="title description">
+<title id="title">Can evolution find a trading edge?</title>
+<desc id="description">An illustration of branching programs. Thirteen genetic programming methods compete with matched random searches on the US 100 Tech Index.</desc>
+<defs>
+ <radialGradient id="glow" cx=".76" cy=".35" r=".7">
+  <stop stop-color="#153954"/><stop offset="1" stop-color="#091322"/>
+ </radialGradient>
+ <linearGradient id="ice" x1="0" x2="1" y1="0" y2="0">
+  <stop stop-color="#709de9"/><stop offset="1" stop-color="#71f3c6"/>
+ </linearGradient>
+ <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#c7daff" opacity=".17"/></pattern>
+ <g id="leaf" stroke="#77e9c2" stroke-width="2.5" fill="#103847"><circle r="10"/><circle r="3" fill="#7cf8cd" stroke="none"/></g>
+ <g id="split" stroke="#739dff" stroke-width="3" fill="#152849"><circle r="18"/><path d="M-7 0H7M0-7V7"/></g>
+ <g id="branch" fill="none" stroke="url(#ice)" stroke-width="2.5">
+  <path d="M0 0 C56 0 59 -39 122 -39 M0 0 C56 0 59 39 122 39"/>
+  <use href="#leaf" x="122" y="-39"/><use href="#leaf" x="122" y="39"/>
+ </g>
+</defs>
+<rect width="1440" height="626" rx="26" fill="url(#glow)"/>
+<rect width="695" height="452" x="735" y="24" fill="url(#dots)"/>
+<g fill="none" stroke="#557db9" stroke-width="1.4" opacity=".35">
+ <path d="M733 407 C832 405 795 40 968 41 S1150 440 1418 270"/>
+ <path d="M733 417 C892 391 856 52 976 54 S1105 470 1418 280"/>
+ <path d="M733 427 C901 402 884 77 993 72 S1088 468 1418 293"/>
+</g>
+<g stroke="url(#ice)" stroke-width="3.2" fill="none">
+ <path d="M805 242 C908 242 876 143 999 143 M805 242 C908 242 876 341 999 341"/>
+ <path d="M999 143 C1090 143 1085 87 1182 87 M999 143 C1090 143 1085 193 1182 193"/>
+ <path d="M999 341 C1090 341 1085 291 1182 291 M999 341 C1090 341 1085 397 1182 397"/>
+</g>
+<use href="#branch" x="1182" y="87"/><use href="#branch" x="1182" y="193"/>
+<use href="#branch" x="1182" y="291"/><use href="#branch" x="1182" y="397"/>
+<use href="#split" x="1182" y="87"/><use href="#split" x="1182" y="397"/>
+<g stroke="#77e9c2" stroke-width="3" fill="#0b2836">
+ <rect x="1164" y="175" width="36" height="36" rx="9"/>
+ <rect x="1164" y="273" width="36" height="36" rx="9"/>
+ <path d="m1176 187 12 12m0-12-12 12M1174 291h16"/>
+</g>
+<g stroke="#6b9cff" stroke-width="3" fill="#0f243d">
+ <circle cx="999" cy="143" r="28"/><circle cx="999" cy="341" r="28"/>
+ <path d="m1009 134 -19 9 19 9m-19 180 19 9 -19 9" fill="none"/>
+</g>
+<circle cx="805" cy="242" r="48" stroke="#7cf8cd" stroke-width="1.5" fill="none"/>
+<circle cx="805" cy="242" r="37" fill="#7cf8cd"/>
+<path d="m790 242 11 11 21-24" stroke="#0c2531" stroke-width="7" stroke-linecap="round" fill="none"/>
+<g font-family="Arial, Helvetica, sans-serif">
+ <g fill="#7cf8cd" font-size="18" font-weight="700" letter-spacing="3.5">
+  <text x="76" y="75">INVESTMENTS.RO</text>
+  <text x="323" y="75" fill="#a3b9d1">QUANTITATIVE RESEARCH</text>
+ </g>
+ <g font-size="88" font-weight="700" letter-spacing="-4" fill="#f3f7ff">
+  <text x="70" y="201">Can evolution</text>
+  <text x="70" y="298">find a trading</text>
+  <text x="70" y="395" fill="#7cf8cd">edge?</text>
+ </g>
+ <text x="76" y="457" font-size="26" fill="#bdcde4">Genetic programming on the US 100 Tech Index</text>
+ <path d="M76 502H1364" stroke="#375070" stroke-width="1.5"/>
+ <g font-size="32" fill="#f4f8ff" font-weight="700">
+  <text x="76" y="572">13</text><text x="361" y="572">100</text>
+  <text x="724" y="572">2</text><text x="1054" y="572">2023–26</text>
+ </g>
+ <g font-size="21" fill="#b3c6dc">
+  <text x="128" y="571">GP methods</text><text x="435" y="571">paired seeds</text>
+  <text x="762" y="571">input tracks</text><text x="1200" y="571">market data</text>
+ </g>
+</g>
+</svg>

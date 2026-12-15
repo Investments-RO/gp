@@ -1,0 +1,6 @@
+/run/
+/_site/
+/gp-study
+/.venv/
+__pycache__/
+*.pyc

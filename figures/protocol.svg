@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="428" viewBox="0 0 1440 428" role="img" aria-labelledby="heading summary">
+<title id="heading">A search gets one shot at the evaluation year</title>
+<desc id="summary">Every search proposes up to 20 strategies from 2023 and 2024, selects one or cash in 2025 and measures returns through December 14 of 2026.</desc>
+<defs>
+ <g id="seed"><circle r="7" fill="#709bfa"/></g>
+ <g id="line"><use href="#seed"/><use href="#seed" x="30"/><use href="#seed" x="60"/><use href="#seed" x="90"/><use href="#seed" x="120"/><use href="#seed" x="150"/><use href="#seed" x="180"/><use href="#seed" x="210"/><use href="#seed" x="240"/><use href="#seed" x="270"/></g>
+ <g id="arrow" fill="none" stroke="#607da4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0h92m-12-11 12 11-12 11"/></g>
+</defs>
+<rect width="1440" height="428" rx="26" fill="#0b182c"/>
+<g font-family="Arial, Helvetica, sans-serif">
+ <g font-size="19" font-weight="700" letter-spacing="3">
+  <text x="64" y="71" fill="#87afff">A　/　2023 + 2024</text>
+  <text x="540" y="71" fill="#b9acff">B　/　2025</text>
+  <text x="996" y="71" fill="#82f1c8">C　/　2026</text>
+ </g>
+ <g font-size="41" font-weight="700" fill="#f3f8ff" letter-spacing="-1">
+  <text x="62" y="130">Search</text>
+  <text x="537" y="130">Select</text>
+  <text x="993" y="130">Evaluate</text>
+ </g>
+ <g transform="translate(75 176)"><use href="#line"/><use href="#line" y="24"/><use href="#line" y="48"/><use href="#line" y="72"/><use href="#line" y="96"/></g>
+ <use href="#arrow" x="390" y="224"/>
+ <g fill="#b9acff">
+  <rect x="540" y="171" width="190" height="10" rx="5" opacity=".3"/>
+  <rect x="540" y="195" width="234" height="10" rx="5" opacity=".3"/>
+  <rect x="540" y="219" width="268" height="10" rx="5"/>
+  <rect x="540" y="243" width="142" height="10" rx="5" opacity=".3"/>
+  <rect x="540" y="267" width="217" height="10" rx="5" opacity=".3"/>
+ </g>
+ <use href="#arrow" x="844" y="224"/>
+ <g transform="translate(1048 223)" stroke="#82f1c8" stroke-width="3">
+  <circle r="52" fill="#143a44"/><circle r="38" fill="none"/><path d="m-17 1 11 11 24-25" stroke-width="6" stroke-linecap="round" fill="none"/>
+ </g>
+ <text x="1130" y="217" fill="#82f1c8" font-size="26" font-weight="700">1 strategy</text>
+ <text x="1130" y="248" fill="#bdcde4" font-size="24">or cash</text>
+ <g fill="#c4d2e8" font-size="25">
+  <text x="64" y="343">Keep up to 20 finalists</text><text x="64" y="377">from each search.</text>
+  <text x="540" y="343">Freeze the choice before</text><text x="540" y="377">opening the last window.</text>
+  <text x="996" y="343">Replay every decision</text><text x="996" y="377">at 1× and 2× costs.</text>
+ </g>
+</g>
+</svg>
