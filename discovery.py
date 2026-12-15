@@ -8,7 +8,7 @@ from report import CONFIDENCE, METHODS, TRACKS, number, simultaneous, table, wri
 import numpy as np
 
 
-SEEDS, DRAWS = 100, 10_000
+DRAWS = 10_000
 SCOPES = ("All conditions", "Down · low volatility", "Down · high volatility",
           "Sideways · low volatility", "Sideways · high volatility",
           "Up · low volatility", "Up · high volatility")
@@ -19,13 +19,13 @@ INDEX = {key: i for i, key in enumerate(KEYS)}
 FIELDS = ("hit", "confirmed", "seconds", "evals", "attempts", "a", "b", "b_stress", "c", "c_stress", "inherited")
 
 
-def load(root, budget):
-    shape = (len(TRACKS), len(MODES), len(METHODS), len(SCOPES) - 1, SEEDS)
+def load(root, budget, seeds):
+    shape = (len(TRACKS), len(MODES), len(METHODS), len(SCOPES) - 1, seeds)
     values = {k: np.full(shape, np.nan) for k in FIELDS}
     with (root / "discovery.csv").open(newline="", encoding="utf-8") as file:
         for row in csv.DictReader(file):
             seed, regime = int(row["seed"]), int(row["regime"])
-            if row["budget"] != budget or not 0 <= seed < SEEDS or not 1 <= regime < len(SCOPES):
+            if row["budget"] != budget or not 0 <= seed < seeds or not 1 <= regime < len(SCOPES):
                 raise ValueError("Discovery record outside the specified budget, condition or seed range")
             idx = (TRACKS.index(row["track"]), MODES.index(row["mode"]),
                    METHODS.index(row["method"]), regime - 1, seed)
@@ -73,7 +73,7 @@ def summarize(values, budget):
         per_seed = cost.mean(axis=0)
         scores.append(per_seed)
         rec = dict(track=track, budget=budget, regime=regime, condition=SCOPES[regime],
-                   method=method, mode=mode, seeds=SEEDS, opportunities=hit.size,
+                   method=method, mode=mode, seeds=per_seed.size, opportunities=hit.size,
                    unit=unit, cap=cap, mean_cost=per_seed.mean(), hits=int(hit.sum()),
                    hit_rate=hit.mean(), confirmed=int(confirmed.sum()), confirmed_rate=confirmed.mean(),
                    inherited_rate=np.mean(confirmed & (x["inherited"]==1)),
@@ -98,10 +98,11 @@ def infer(scores, records):
             pairs.extend(combinations(methods, 2))
             pairs.extend((i, control(i)) for i in methods)
     rng = np.random.default_rng(358121)
-    counts = rng.multinomial(SEEDS, np.full(SEEDS, 1 / SEEDS), size=DRAWS)
+    seeds = scores.shape[1]
+    counts = rng.multinomial(seeds, np.full(seeds, 1 / seeds), size=DRAWS)
     centered = scores - scores.mean(axis=1, keepdims=True)
     advantage = -scores.mean(axis=1)
-    draws = advantage - (counts @ centered.T) / SEEDS
+    draws = advantage - (counts @ centered.T) / seeds
     bands = simultaneous(advantage, draws, pairs)
     rows = []
     for i, j in pairs:
@@ -183,14 +184,16 @@ def matrix(records, order, track, cap, unit):
             item=records[INDEX[track,j+1,method,"gp"]]
             fraction=item["confirmed_rate"]
             x=140+120*j
-            art.append(f'<g><title>{method} · {SCOPES[j+1]} · {item["confirmed"]} of 100 confirmed · '
+            art.append(f'<g><title>{method} · {SCOPES[j+1]} · {item["confirmed"]} of {item["opportunities"]} confirmed · '
                        f'{item["mean_cost"]:.3f} {unit} average charge, cap {cap}</title>'
                        f'<rect fill="#16816f" opacity="{.06+.55*fraction:.3f}" x="{x}" y="{y}" width="116" height="35" rx="5"/>'
-                       f'<text x="{x+58}" y="{y+23}" text-anchor="middle">{item["confirmed"]}%</text></g>')
+                       f'<text x="{x+58}" y="{y+23}" text-anchor="middle">{label(item, "confirmed_rate")}</text></g>')
     return "".join(art) + "</svg></div>"
 
 
 def render(records, bands, budget, contrasts):
+    seeds = records[0]["seeds"]
+    opportunities = seeds * (len(SCOPES) - 1)
     timed = budget == "time"
     unit, digits = ("CPU s", 3) if timed else ("outputs", 2)
     cap = "30 CPU seconds" if timed else "2,400 scored outputs"
@@ -207,7 +210,7 @@ def render(records, bands, budget, contrasts):
         <h3 id="discovery-{track}">{track.capitalize()} inputs · all six conditions</h3>
         <p class="finding">{outcome(records, pooled)}.</p>
         <h3>How often does the first choice hold up?</h3>
-        <p>Percentage confirmed in the last year, out of 100 starts per cell. Rows follow the mean search cost ranking.</p>
+        <p>Percentage confirmed in the final window, out of {seeds} starts per cell. Rows follow the mean search cost ranking.</p>
         {matrix(records, pooled, track, cap, unit)}
         {results_table(records, pooled, bands, unit, digits, True)}
         <h3>By market condition · {track} inputs</h3>
@@ -226,14 +229,14 @@ def render(records, bands, budget, contrasts):
     market condition, without observing the rest of the session.</p>
     <div class="metrics">
       <div><small>Cost per condition</small><strong>{cap}</strong>maximum charge per run</div>
-      <div><small>Paired seeds</small><strong>{SEEDS}</strong>per method and input track</div>
+      <div><small>Paired seeds</small><strong>{seeds}</strong>per method and input track</div>
       <div><small>Conditions</small><strong>6</strong>each carries one sixth of the score</div>
     </div>
     <p><b>Lower mean cost is better.</b> A confirmed first hit costs the {criterion} consumed through
     validation, capped at the allowance. Missing hits and failed confirmations cost the full allowance.
-    We average the six charges within each seed, then average the 100 seed scores. MEP records
+    We average the six charges within each seed, then average the {seeds} seed scores. MEP records
     all 24 outputs in the batch that produced the first hit.</p>
-    <p>Hit and confirmation rates use all 100 runs per condition or 600 run-condition pairs in the
+    <p>Hit and confirmation rates use all {seeds} runs per condition or {opportunities:,} run-condition pairs in the
     combined table. Hit seconds are the median CPU time among A+B hits. Confirmed seconds and
     outputs are medians among successes confirmed on C. Random cost uses fresh programs from the
     same representation. Inherited shows the percentage of all opportunities confirmed with
@@ -258,9 +261,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workdir", type=Path)
     parser.add_argument("--budget", required=True, choices=("count", "time"))
+    parser.add_argument("--seeds", type=int, default=40, choices=(40,))
     args = parser.parse_args()
     root = args.workdir
-    records, scores = summarize(load(root, args.budget), args.budget)
+    records, scores = summarize(load(root, args.budget, args.seeds), args.budget)
     bands, intervals = infer(scores, records)
     annotate(records, bands)
     write_csv(root / "discovery-summary.csv", records)

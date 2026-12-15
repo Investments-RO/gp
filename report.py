@@ -476,7 +476,7 @@ def report(market, dates, scores, summary, bands, speed, bounds, draws, discover
       <section id="execution">
         <small>Secondary analysis / search performance</small>
         <h2>How much work fits in the budget?</h2>
-        <p>Raw programs receive 16 features including price changes, spread, volume and session timing.
+        <p>Raw programs receive 16 features including price changes, spread, tick counts and session timing.
         Assisted programs also receive 16 technical features derived from the same observation window.</p>
         <p>{' '.join(description)}</p>
         {table(["Inputs", "Budget", "Fastest GP", "CPU s", "Outputs/CPU s", "Distinct/CPU s", "Faster than"], highlights)}
@@ -504,12 +504,14 @@ def report(market, dates, scores, summary, bands, speed, bounds, draws, discover
         The final columns give simultaneous intervals for GP minus random return in percentage points.</p>
         {''.join(diagnostics)}
         <h3>Fixed references</h3>{table(["Reference", "Net C"], control_rows)}
-        <p>Cash stays flat. Hold is a fully funded price reference from the first ask to the last bid, with
+        <p>Cash stays flat. Hold is a fully funded price reference from the first estimated ask to the last bid, with
         modeled dealing costs and overnight exposure, excluding carry and dividends. Trend holds a long position
         after a positive 15-minute move and stays flat otherwise.</p>
-        <p>The historical replay uses Dukascopy minute bid and ask candles with decisions every 15 minutes.
-        The simulation models execution at minute boundaries and charges half the quoted spread plus a
-        0.35 basis point allowance per side on traded value. Positions close within the session. Intraminute
+        <p>The Pepperstone NAS100 history contains one-minute bid bars. At each execution boundary,
+        the simulation estimates the ask by adding the previous completed minute's spread to the bid.
+        Tick counts supply the volume inputs. Decisions occur every 15 minutes. The simulation models execution
+        at minute boundaries and charges half the estimated spread plus a 0.35 basis point allowance per side on traded value.
+        GP positions close within the session. Intraminute
         prices and executable liquidity remain unknown.</p>
         <p>The separate return analysis uses {draws:,} bootstrap draws of paired seed indices and circular
         blocks of consecutive trading days, using identical picks for every search and reference. Daily returns
@@ -536,12 +538,12 @@ def main():
     parser = argparse.ArgumentParser(description="Summarize a completed GP study with paired block inference.")
     parser.add_argument("workdir", type=Path)
     parser.add_argument("--draws", type=int, default=10_000)
-    parser.add_argument("--seeds", type=int, default=100)
-    parser.add_argument("--market", default="US100")
+    parser.add_argument("--seeds", type=int, default=40, choices=(40,))
+    parser.add_argument("--market", default="Pepperstone NAS100 · 15-minute decisions")
     parser.add_argument("--budget", choices=("time", "count", "both"), default="both")
     args = parser.parse_args()
-    if args.draws < 2 or args.seeds < 1:
-        parser.error("Provide at least two draws and one seed.")
+    if args.draws < 2:
+        parser.error("Provide at least two draws.")
     root = args.workdir
     configure(args.budget)
     stats, dates, daily, cumulative = load(root, args.seeds)

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="428" viewBox="0 0 1440 428" role="img" aria-labelledby="heading summary">
-<title id="heading">A search gets one shot at the evaluation year</title>
-<desc id="summary">Search on 2023 and 2024, lock the first validated program per regime on 2025 and confirm through December 14 of 2026.</desc>
+<title id="heading">Three windows for Pepperstone NAS100 strategy discovery</title>
+<desc id="summary">Forty paired seeds per method. Search on 2023 and 2024, lock the first program validated on 2025 for each regime and confirm through December 11, 2026.</desc>
 <defs>
  <g id="seed"><circle r="7" fill="#709bfa"/></g>
  <g id="line"><use href="#seed"/><use href="#seed" x="30"/><use href="#seed" x="60"/><use href="#seed" x="90"/><use href="#seed" x="120"/><use href="#seed" x="150"/><use href="#seed" x="180"/><use href="#seed" x="210"/><use href="#seed" x="240"/><use href="#seed" x="270"/></g>
@@ -11,14 +11,14 @@
  <g font-size="19" font-weight="700" letter-spacing="3">
   <text x="64" y="71" fill="#87afff">A　/　2023 + 2024</text>
   <text x="540" y="71" fill="#b9acff">B　/　2025</text>
-  <text x="996" y="71" fill="#82f1c8">C　/　2026</text>
+  <text x="996" y="71" fill="#82f1c8">C　/　THROUGH DEC 11, 2026</text>
  </g>
  <g font-size="41" font-weight="700" fill="#f3f8ff" letter-spacing="-1">
   <text x="62" y="130">Search</text>
-  <text x="537" y="130">Select</text>
-  <text x="993" y="130">Evaluate</text>
+  <text x="537" y="130">Validate</text>
+  <text x="993" y="130">Confirm</text>
  </g>
- <g transform="translate(75 176)"><use href="#line"/><use href="#line" y="24"/><use href="#line" y="48"/><use href="#line" y="72"/><use href="#line" y="96"/></g>
+ <g transform="translate(75 179)"><use href="#line"/><use href="#line" y="30"/><use href="#line" y="60"/><use href="#line" y="90"/></g>
  <use href="#arrow" x="390" y="224"/>
  <g fill="#b9acff">
   <rect x="540" y="171" width="190" height="10" rx="5" opacity=".3"/>
@@ -34,8 +34,8 @@
  <text x="1130" y="217" fill="#82f1c8" font-size="26" font-weight="700">First hit</text>
  <text x="1130" y="248" fill="#bdcde4" font-size="24">per regime</text>
  <g fill="#c4d2e8" font-size="25">
-  <text x="64" y="343">Seek a strategy for each</text><text x="64" y="377">of six market conditions.</text>
-  <text x="540" y="343">Lock the first program</text><text x="540" y="377">that passes both costs.</text>
+  <text x="64" y="343">Search with 40 seeds</text><text x="64" y="377">across six conditions.</text>
+  <text x="540" y="343">Lock the first program</text><text x="540" y="377">that passes at both costs.</text>
   <text x="996" y="343">Replay every decision</text><text x="996" y="377">at 1× and 2× costs.</text>
  </g>
 </g>

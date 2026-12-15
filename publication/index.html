@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Can evolution find a trading edge? | Investments.RO</title>
-<meta name="description" content="Thirteen genetic programming methods compete with matched random generators on the US 100 Tech Index. Explore the research, source code and evidence.">
+<title>Which search finds a strategy first? | Investments.RO</title>
+<meta name="description" content="Thirteen genetic programming methods compete with matched random generators on Pepperstone NAS100. Explore the research, source code and evidence.">
 <meta property="og:image" content="https://investments-ro.github.io/gp/cover.svg">
 <style>
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:26px}body{margin:0;background:#f4f6fb;color:#0b192c;font:17px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}a{color:inherit;text-underline-offset:.25em}a:focus-visible,summary:focus-visible{outline:3px solid #5398ff;outline-offset:6px}header{background:radial-gradient(ellipse at 82% 28%,#143953,#0b172a 58%);color:#f5f8ff}main,nav,.shell,footer{width:min(1200px,91vw);margin:auto}nav,.bar,.links,.row,.pill{display:flex;align-items:center;gap:22px;flex-wrap:wrap}nav,.bar{justify-content:space-between}nav{padding:26px 0;border-bottom:1px solid #ffffff24;font-size:15px}nav a,.button{text-decoration:none}nav a:hover{text-decoration:underline}nav strong{font-size:16px;letter-spacing:.055em}nav strong span,h1 span,header small{color:#7ef3c9}
@@ -12,39 +12,190 @@
 .nums{display:grid;grid-template-columns:repeat(4,1fr);padding:30px 0 40px;border-top:1px solid #ffffff24;gap:24px}.nums b{display:block;color:white;font-size:35px;font-weight:620;letter-spacing:-.04em}.nums span{font-size:15px;color:#acc3d8}
 section{padding:74px 0;border-bottom:1px solid #cfd7e5}main small,.label{color:#006651}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:32px}article{background:white;border-radius:20px;padding:32px;box-shadow:0 6px 25px #0e295407;border:1px solid #dfe5ec}article h3{margin:23px 0 12px}article .button{background:#132843;color:white;margin-top:24px}article .button:hover{background:#174464}.pill{gap:7px;letter-spacing:.045em;font-size:12px;font-weight:700;text-transform:uppercase;color:#7a4c02}.pill:before{content:"";height:8px;width:8px;background:#edae43;border-radius:50%}.ready{color:#006651}.ready:before{background:#0fa480}.columns{display:grid;grid-template-columns:1fr 1fr;gap:76px}.flow{border-left:2px solid #b1c8cc;padding:0 0 28px 30px;position:relative}.flow:before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:#14816b}.flow:last-child{padding-bottom:0}.flow h3{font-size:24px;line-height:1.24;margin:6px 0 10px}.list{margin-top:34px}.list a{display:grid;grid-template-columns:42px minmax(150px,1fr) 2fr 28px;gap:12px;align-items:center;padding:18px 12px;text-decoration:none;border-top:1px solid #d9e0eb}.list a:hover{background:#e5f4ed}.list b{font-size:20px;letter-spacing:-.02em}.list span{color:#46576e}.list i{font-style:normal;color:#00725e}footer{padding:34px 0 62px;color:#445976;font-size:15px}.note{font-size:14px;margin-top:22px}#evidence{border:0}
 @media(max-width:820px){.intro,.columns,.grid{grid-template-columns:1fr}.intro{padding:54px 0 40px}.illustration{display:none}.nums{grid-template-columns:1fr 1fr}.columns{gap:34px}.list a{grid-template-columns:26px 1fr 22px;gap:5px 12px;padding:14px 0}.list span{grid-row:2;grid-column:2;font-size:15px}.list i:last-child{grid-column:3;grid-row:1}nav{gap:12px;align-items:flex-start}nav .row{gap:17px}section{padding:52px 0}article{padding:23px}.links{gap:15px}.nums b{font-size:29px}h1{font-size:clamp(44px,11vw,70px)}}
+.standings{margin-top:30px;background:white;border-radius:20px;border:1px solid #dfe5ec;overflow:hidden}.standings h3{margin:26px 26px 16px}.standings p{padding:0 26px 26px;max-width:90ch}.standings .sheet{overflow-x:auto}.standings table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:16px;text-align:right}.standings th,.standings td{border-bottom:1px solid #e6ecf1;padding:13px 22px}.standings th{text-align:left}.standings td:nth-child(2){text-align:left;color:#006651;font-weight:650}.standings thead th{background:#112a42;color:#fff;font-size:14px}.standings thead th:nth-child(n+3){text-align:right}.standings tbody tr:first-child{background:#e5f7ef;font-weight:700}.standings tbody tr:hover{background:#eaf1f8}
+#live{padding:42px 0}#live .bar{gap:10px}#live h2{font-size:clamp(34px,3.8vw,52px);margin-bottom:16px}
+.meter{background:linear-gradient(110deg,#0d2139,#123e50);border-radius:18px;padding:20px 24px;color:#cde0f7;font-size:14px}
+.meter strong{color:#fff;font-size:clamp(21px,2.4vw,30px);letter-spacing:-.03em}.meter b{color:#80f4cb;font-size:22px}
+.meter progress{appearance:none;display:block;width:100%;height:8px;margin:12px 0;border:none;background:#ffffff24;border-radius:20px;overflow:hidden}
+.meter progress[hidden]{display:none}.meter progress::-webkit-progress-bar{background:transparent}.meter progress::-webkit-progress-value{background:#80f4cb}.meter progress::-moz-progress-bar{background:#80f4cb}
+.live-panels{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:16px}.live-panels article{min-width:0;padding:19px 21px}
+.live-panels h3{margin:0;font-size:23px}.live-panels p,#live .note{font-size:14px;margin-top:9px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0 10px}.filters label{flex:1;font-size:12px;color:#425771;font-weight:650}
+.filters select{font:inherit;font-size:14px;display:block;margin-top:3px;width:100%;padding:7px 8px;border:1px solid #cfd7e5;border-radius:9px;background:#f6f8fc;color:#122743}
+#live :focus-visible{outline:3px solid #5398ff;outline-offset:2px}.stream-table,#recent-runs{overflow:auto;max-height:300px;scrollbar-color:#b3c5d5 transparent;scrollbar-width:thin}
+.stream-table table{font-size:14px;text-align:right;border-collapse:separate;border-spacing:0;white-space:nowrap;width:100%}
+.stream-table th,.stream-table td{padding:8px 9px;border-bottom:1px solid #e6ecf1}.stream-table th{position:sticky;top:0;background:#f1f5fa;color:#445976;font-size:12px}
+.stream-table :is(th,td):first-child{text-align:left;position:sticky;left:0;background:white;font-weight:650}.stream-table th:first-child{background:#f1f5fa;z-index:1}
+.stream-table tbody tr:first-child td{background:#e5f7ef;color:#006651;font-weight:700}
+#recent-runs{max-height:366px;padding:0;list-style:none;margin:11px 0 0}#recent-runs li{padding:11px 0;border-top:1px solid #e6ecf1;font-size:14px}
+#recent-runs time,#recent-runs span{color:#52657e;font-size:13px}#recent-runs span{display:block}#recent-runs div:last-child{color:#006651;margin-top:2px;overflow-wrap:anywhere}
+@media(max-width:930px){.live-panels{grid-template-columns:minmax(0,1fr)}#recent-runs{max-height:264px}.live-panels article,.meter{padding:16px}.filters label{min-width:110px}.filters select{font-size:16px}.stream-table table{font-size:13px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <header>
-<nav><strong>INVESTMENTS<span>.RO</span> &nbsp; / &nbsp; RESEARCH</strong><div class="row"><a href="#results">Results</a><a href="#methods">Methods</a><a href="https://github.com/Investments-RO/gp">GitHub ↗</a></div></nav>
+<nav><strong>INVESTMENTS<span>.RO</span> &nbsp; / &nbsp; RESEARCH</strong><div class="row"><a href="#live">Live</a><a href="#results">Results</a><a href="#methods">Methods</a><a href="https://github.com/Investments-RO/gp">GitHub ↗</a></div></nav>
 <div class="shell">
 <div class="intro">
 <div><small>Genetic programming &nbsp; / &nbsp; Market research</small>
-<h1>Can evolution<br>find a <span>trading<br>edge?</span></h1>
-<p>Thirteen generators. Six market conditions. Which method finds a strategy fastest that still qualifies in a later year?</p>
-<div class="links"><a class="button" href="#results">Explore the study ↓</a><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Read the protocol ↗</a></div></div>
+<h1>Which search<br>finds a strategy<br><span>first?</span></h1>
+<p>Thirteen generators race against their own random controls on NAS100. Which one finds a strategy first that still qualifies a year later?</p>
+<div class="links"><a class="button" href="#live">Follow the searches ↓</a><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Read the protocol ↗</a></div></div>
 <svg class="illustration" viewBox="0 0 660 462" aria-hidden="true"><image href="cover.svg" x="-730" y="-13" width="1440" height="626"/></svg>
 </div>
-<div class="nums"><div><b>13 + 13</b><span>Methods and random controls</span></div><div><b>100</b><span>Paired seeds per comparison</span></div><div><b>2023–26</b><span>US 100 Tech Index history</span></div><div><b>10,400</b><span>Planned searches in total</span></div></div>
+<div class="nums"><div><b>13 + 13</b><span>Methods and random controls</span></div><div><b>40</b><span>Paired seeds per comparison</span></div><div><b>2023–26</b><span>Pepperstone NAS100 history</span></div><div><b>4,160</b><span>Searches in total</span></div></div>
 </div>
 </header>
 <main>
+<section id="live" aria-labelledby="live-heading">
+<div class="bar"><small>Live execution &nbsp; / &nbsp; Pepperstone NAS100</small><span class="pill" id="feed-status" role="status">Connecting to the study</span></div>
+<h2 id="live-heading">Follow every completed search</h2>
+<div class="meter">
+<div class="bar"><strong id="run-count">Waiting for the first update</strong><b id="run-percent"></b></div>
+<progress id="run-progress" aria-label="Overall search progress" max="4160" hidden></progress>
+<div class="bar"><span id="run-phase"></span><time id="run-updated"></time></div>
+</div>
+<div class="live-panels">
+<article>
+<h3>Execution rankings</h3>
+<div class="filters">
+<label>Budget<select id="live-budget"><option value="active">Follow active</option><option value="time">Equal time</option><option value="count">Equal count</option></select></label>
+<label>Inputs<select id="live-track"><option value="raw">Raw</option><option value="assisted">Assisted</option></select></label>
+<label>Search<select id="live-mode"><option value="gp">Genetic</option><option value="random">Random</option></select></label>
+</div>
+<p id="rank-caption">Rankings appear as searches finish.</p>
+<div class="stream-table" tabindex="0" role="region" aria-label="Live execution rankings" hidden>
+<table aria-describedby="rank-caption"><thead><tr><th scope="col">Method</th><th scope="col">Runs</th><th scope="col" id="rate-col">Outputs/CPU s</th><th scope="col" id="seconds-col">CPU s</th><th scope="col">Outputs</th></tr></thead><tbody id="rank-rows"></tbody></table>
+</div>
+</article>
+<article><h3>Latest completions</h3>
+<p>All budgets and inputs · newest first</p>
+<ol id="recent-runs" tabindex="0" aria-label="Most recently completed searches"></ol>
+</article>
+</div>
+<p class="note">These rankings measure execution speed. The <a href="#results">discovery reports</a> show which first choices also qualified in the 2026 replay under normal and doubled costs.</p>
+</section>
 <section id="results"><small>01 &nbsp; / &nbsp; Results</small><h2>Which method gets there first?</h2>
 <p>Rising, falling or sideways. Low or high volatility. For each of six opening conditions we time the first qualifying strategy and check that same choice against 2026. A missed or failed discovery costs the full budget.</p>
 <p class="note">Each report separates confirmed discovery, computational speed and trading outcomes. Each method competes against a matched random search.</p>
+[[leaders]]
 <div class="grid">
 <article><div class="bar"><span class="label">Equal count</span>[[count_status]]</div><h3>2,400 strategies per run</h3><p>How many attempts does a method need before it finds a confirmed result? Every scored expression counts, including those sharing a chromosome.</p>[[count_link]]</article>
 <article><div class="bar"><span class="label">Equal time</span>[[time_status]]</div><h3>30 CPU seconds per run</h3><p>We measure the time until a discovery that holds up. The clock includes validation. The same 30 seconds cover all six conditions.</p>[[time_link]]</article>
 </div>
-<p class="note">Each report opens after 5,200 search decisions, historical replay and 10,000 bootstrap draws per block length. The two comparisons use the same historical market.</p></section>
+<p class="note">Each report covers 2,080 searches and 10,000 paired bootstrap draws. The two budgets use the same seeds and market history.</p></section>
 <section class="columns"><div><small>02 &nbsp; / &nbsp; Experiment</small><h2>First choice.<br>Six market conditions.</h2><p>At 09:45 New York time we classify the opening move. Volatility is measured against the previous 20 valid openings. Once the first strategy qualifies for a condition, the search cannot replace it.</p><div class="links"><a href="https://github.com/Investments-RO/gp/blob/main/PROTOCOL.md">Explore the selection rules ↗</a></div></div>
 <div><div class="flow"><small>2023 + 2024</small><h3>Evolve candidates</h3><p>Each program converts recent market information into a position between fully short and fully long. The search rotates its objective across the six regimes.</p></div>
 <div class="flow"><small>2025</small><h3>Lock the first hit per condition</h3><p>Require a profit after costs, drawdown of at most 15% and activity in at least 10% of the regime’s sessions. Repeat with doubled costs.</p></div>
-<div class="flow"><small>2026 through December 14</small><h3>Confirm or charge the full budget</h3><p>Only the first qualifying program can earn credit for speed. It has to pass again at both cost levels.</p></div></div></section>
+<div class="flow"><small>2026 through December 11</small><h3>Confirm or charge the full budget</h3><p>Only the first qualifying program can earn credit for speed. It has to pass again at both cost levels.</p></div></div></section>
 <section id="methods"><small>03 &nbsp; / &nbsp; Method catalogue</small><h2>Thirteen ways to evolve a program</h2><p>Each design encodes decisions differently. Explore the mechanism, the implementation limits and its research source.</p>
 <div class="list">[[methods]]</div></section>
-<section id="evidence" class="columns"><div><small>04 &nbsp; / &nbsp; Interpretation</small><h2>What would count as a win?</h2></div><div><p>Lower average discovery cost wins the numerical ranking. All six regimes carry equal weight. A clear lead requires simultaneous evidence against every other GP method and the matched random search.</p><p class="note">Historical simulation on Dukascopy USATECH.IDX/USD. Separate minute opens approximate execution. Modeled costs, liquidity and future market conditions can differ from actual trading. The study cannot establish future profitability.</p></div></section>
+<section id="evidence" class="columns"><div><small>04 &nbsp; / &nbsp; Interpretation</small><h2>What would count as a win?</h2></div><div><p>Lower average discovery cost wins the numerical ranking. All six regimes carry equal weight. A clear lead requires simultaneous evidence against every other GP method and the matched random search.</p><p class="note">Historical simulation on Pepperstone NAS100 minute bid bars. Estimated asks use the last positive spread available from a completed minute. Modeled costs, liquidity and future market conditions can differ from actual trading. The study cannot establish future profitability.</p></div></section>
 </main>
 <footer class="bar"><a href="https://github.com/Investments-RO/gp">Investments.RO &nbsp; / &nbsp; Open research</a><a href="https://marianvasile.com/">Marian Vasile ↗</a></footer>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const budgetName = {count:'Equal count', time:'Equal time'};
+  const phaseName = {search:'Running searches', replay:'Replaying 2026', inference:'Computing intervals', complete:'Budget complete'};
+  const format = (n, digits) => n.toLocaleString('en-US', {maximumFractionDigits:digits});
+  const stamp = date => date.toISOString().slice(11,19)+' UTC';
+  const make = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  let latest;
+  function status(text, ready) {
+    const badge = el('feed-status');
+    if (badge.textContent !== text) badge.textContent = text;
+    badge.classList.toggle('ready',ready);
+  }
+  function rank() {
+    if (!latest) return;
+    const choice = el('live-budget').value;
+    const budget = choice === 'active' ? latest.budget : choice;
+    const track = el('live-track').value, mode = el('live-mode').value;
+    const timed = budget === 'time';
+    const rows = latest.rows.filter(r => r.budget === budget && r.track === track && r.mode === mode && r.runs > 0);
+    rows.sort((a,b) => (timed ? b.median_rate - a.median_rate : a.median_seconds - b.median_seconds)
+      || a.method.localeCompare(b.method));
+    const caption = timed ? 'Highest median outputs per CPU second first.' : 'Lowest median CPU time for 2,400 outputs first.';
+    el('rank-caption').textContent = budgetName[budget]+' · '+(rows.length ? caption+' All columns show medians except runs.' : 'No completed runs for this selection yet.');
+    el('rate-col').setAttribute('aria-sort',timed ? 'descending' : 'none');
+    el('seconds-col').setAttribute('aria-sort',timed ? 'none' : 'ascending');
+    const body = document.createDocumentFragment();
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      for (const text of [r.method,r.runs+' / '+r.total,format(r.median_rate,2),format(r.median_seconds,5),format(r.median_evals,1)])
+        tr.append(make('td',text));
+      body.append(tr);
+    }
+    el('rank-rows').replaceChildren(body);
+    document.querySelector('#live .stream-table').hidden = !rows.length;
+  }
+  for (const input of document.querySelectorAll('#live select')) input.addEventListener('change',rank);
+  function recent(runs) {
+    const items = document.createDocumentFragment();
+    for (const r of runs) {
+      const item = document.createElement('li'), line = document.createElement('div');
+      line.className = 'bar';
+      const date = new Date(r.at * 1000), clock = make('time',stamp(date));
+      clock.dateTime = date.toISOString();
+      line.append(make('strong',r.method+' · seed '+r.seed),clock);
+      item.append(line,make('span',[budgetName[r.budget],r.track,r.mode === 'gp' ? 'genetic' : 'random'].join(' · ')),
+        make('div',format(r.evals,0)+' outputs · '+format(r.seconds,5)+' CPU s · '+format(r.rate,2)+' outputs/s'));
+      items.append(item);
+    }
+    if (!runs.length) items.append(make('li','No completed searches yet.'));
+    el('recent-runs').replaceChildren(items);
+  }
+  function display(data) {
+      if (!Number.isInteger(data.completed) || !Number.isInteger(data.total) || data.total <= 0 ||
+          data.completed < 0 || data.completed > data.total || !Number.isFinite(data.updated) ||
+          !budgetName[data.budget] || !phaseName[data.phase] || typeof data.finished !== 'boolean' ||
+          !Array.isArray(data.rows) || !Array.isArray(data.recent)) throw new Error('Invalid snapshot');
+      if (latest && data.completed < latest.completed) return;
+      const date = new Date(data.updated * 1000);
+      const progress = el('run-progress');
+      progress.max = data.total;
+      progress.value = data.completed;
+      progress.hidden = false;
+      el('run-count').textContent = format(data.completed,0)+' / '+format(data.total,0)+' searches complete';
+      el('run-percent').textContent = format(100 * data.completed / data.total,2)+'%';
+      el('run-phase').textContent = data.finished ? 'All searches and analysis complete' : budgetName[data.budget]+' · '+phaseName[data.phase];
+      el('run-updated').dateTime = date.toISOString();
+      el('run-updated').textContent = 'Updated '+date.toISOString().slice(0,10)+' · '+stamp(date);
+      latest = data;
+      rank();
+      recent(data.recent);
+      status(data.finished ? 'Study complete' : 'Live updates',true);
+  }
+  const archive = [[archive]];
+  if (archive) {
+    el('live-heading').textContent = 'Final execution rankings';
+    display(archive);
+    return;
+  }
+  const source = new EventSource('https://algo.investments.ro/gp-study/events');
+  source.addEventListener('reports', async () => {
+    if (latest?.finished) source.close();
+    const page = await fetch('./?published='+Date.now(), {cache:'no-store'});
+    if (!page.ok) return;
+    const doc = new DOMParser().parseFromString(await page.text(),'text/html');
+    const results = doc.getElementById('results');
+    if (results) el('results').replaceWith(results);
+  });
+  source.onopen = () => status('Connected · waiting for update',false);
+  source.onerror = () => status(source.readyState === EventSource.CLOSED ? 'Feed unavailable' : 'Connection interrupted · reconnecting',false);
+  source.addEventListener('snapshot',event => {
+    try {
+      display(JSON.parse(event.data));
+    } catch {
+      status('Invalid update · waiting for next snapshot',false);
+    }
+  });
+})();
+</script>
 </body></html>

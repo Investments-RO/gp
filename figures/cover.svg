@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="626" viewBox="0 0 1440 626" role="img" aria-labelledby="title description">
-<title id="title">Can evolution find a trading edge?</title>
-<desc id="description">An illustration of branching programs. Thirteen genetic programming methods compete with matched random searches on the US 100 Tech Index.</desc>
+<title id="title">Which search finds a strategy first?</title>
+<desc id="description">Thirteen genetic programming methods compete with matched random searches on Pepperstone NAS100. Each comparison uses 40 paired seeds and market data through December 11, 2026.</desc>
 <defs>
  <radialGradient id="glow" cx=".76" cy=".35" r=".7">
   <stop stop-color="#153954"/><stop offset="1" stop-color="#091322"/>
@@ -49,18 +49,18 @@
   <text x="323" y="75" fill="#a3b9d1">QUANTITATIVE RESEARCH</text>
  </g>
  <g font-size="88" font-weight="700" letter-spacing="-4" fill="#f3f7ff">
-  <text x="70" y="201">Can evolution</text>
-  <text x="70" y="298">find a trading</text>
-  <text x="70" y="395" fill="#7cf8cd">edge?</text>
+  <text x="70" y="201">Which search</text>
+  <text x="70" y="298">finds a strategy</text>
+  <text x="70" y="395" fill="#7cf8cd">first?</text>
  </g>
- <text x="76" y="457" font-size="26" fill="#bdcde4">Genetic programming on the US 100 Tech Index</text>
+ <text x="76" y="457" font-size="26" fill="#bdcde4">Genetic programming on Pepperstone NAS100</text>
  <path d="M76 502H1364" stroke="#375070" stroke-width="1.5"/>
  <g font-size="32" fill="#f4f8ff" font-weight="700">
-  <text x="76" y="572">13</text><text x="361" y="572">100</text>
+  <text x="76" y="572">13</text><text x="361" y="572">40</text>
   <text x="724" y="572">2</text><text x="1054" y="572">2023–26</text>
  </g>
  <g font-size="21" fill="#b3c6dc">
-  <text x="128" y="571">GP methods</text><text x="435" y="571">paired seeds</text>
+  <text x="128" y="571">GP methods</text><text x="414" y="571">paired seeds</text>
   <text x="762" y="571">input tracks</text><text x="1200" y="571">market data</text>
  </g>
 </g>

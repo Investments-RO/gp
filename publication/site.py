@@ -44,29 +44,78 @@ def package(root):
     compact = StringIO()
     columns = ("track","budget","regime","condition","method","mode","seeds","unit","mean_cost",
                "hit_rate","confirmed_rate","inherited_rate","median_seconds_confirmed",
-               "median_evals_confirmed","saved_vs_random","random_lower","random_upper")
+               "median_evals_confirmed","saved_vs_random","random_lower","random_upper","faster_than_gp")
     writer = csv.DictWriter(compact, fieldnames=columns)
     writer.writeheader()
     for row in csv.DictReader(StringIO(data["discovery-summary.csv"])):
-        writer.writerow({key: row[key] if key in columns[:8] or not row[key] else format(float(row[key]),".7g")
+        writer.writerow({key: row[key] if key in columns[:9] or not row[key] else format(float(row[key]),".7g")
                          for key in columns})
     data["discovery-summary.csv"] = compact.getvalue()
+    for name in ("summary.csv", "intervals.csv"):
+        compact = StringIO()
+        table = csv.writer(compact)
+        for row in csv.reader(StringIO(data[name])):
+            table.writerow(format(float(cell), ".8g") if "." in cell and cell[:1] in "-0123456789"
+                           else cell for cell in row)
+        data[name] = compact.getvalue()
+    if root.name == "count":
+        from live import Feed
+        feed = Feed(root.parent)
+        feed.refresh()
+        final = feed.snapshot(*feed.state)
+        if not final["finished"] or final["completed"] != final["total"]:
+            raise ValueError("Incomplete final search archive")
+        data["final"] = final
     return base64.b64encode(lzma.compress(json.dumps(data, ensure_ascii=False).encode())).decode()
 
 
-def panel(budget):
+def leaders():
+    source = OUT / "time" / "discovery-summary.csv"
+    if not source.exists():
+        return ""
+    with source.open(encoding="utf-8") as file:
+        rows = [r for r in csv.DictReader(file) if r["track"] == "raw"]
+    random = {(r["regime"], r["method"]): float(r["mean_cost"]) for r in rows if r["mode"] == "random"}
+    lines = []
+    for k in range(7):
+        group = [r for r in rows if r["regime"] == str(k) and r["mode"] == "gp"]
+        lowest = min(float(r["mean_cost"]) for r in group)
+        for r in group:
+            if float(r["mean_cost"]) - lowest > 1e-12:
+                continue
+            supported = int(r["faster_than_gp"]) == 12 and float(r["random_lower"]) > 0
+            matched = random[r["regime"], r["method"]]
+            confirmed = float(r["confirmed_rate"])
+            seconds = f'{1000*float(r["median_seconds_confirmed"]):,.2f} ms' if confirmed else "n/a"
+            lines.append(f'<tr><th scope="row">{escape(r["condition"])}</th><td>{escape(r["method"])}</td>'
+                         f'<td>{lowest:.3f} s</td><td>{matched:.3f} s</td><td>{confirmed:.1%}</td>'
+                         f'<td>{seconds}</td><td>{"Supported" if supported else "Unresolved"}</td></tr>')
+    return f"""<div class="standings"><h3>Lowest discovery cost by opening condition</h3>
+    <p>Raw inputs · 30 CPU seconds · 40 paired starts. Lower cost is better. Each failure adds
+    30 seconds to the average in its condition. The random column shows the same method with evolution switched off.</p>
+    <div class="sheet" tabindex="0"><table><thead><tr><th>Market open</th><th>GP leader</th>
+    <th>Mean cost</th><th>Random</th><th>Confirmed</th><th>Median if confirmed</th><th>Lead</th>
+    </tr></thead><tbody>{''.join(lines)}</tbody></table></div>
+    <p class="note">A supported lead requires a lower cost than all 12 rival generators and the paired random control
+    in the simultaneous 97.5% intervals. The median time uses confirmed discoveries only.
+    <a href="time/report.html#discovery-raw">Compare all 13 methods ↗</a></p></div>"""
+
+
+def panel(budget, archive):
     prefix = "GP_"+budget.upper()+"_"
     contents = "".join(os.environ.get(prefix+str(i), "").strip() for i in range(3))
     if not contents:
         return '<span class="pill">Awaiting results</span>', ""
     payload = json.loads(lzma.decompress(base64.b64decode(contents, validate=True)))
+    if budget == "count":
+        archive.update(payload.pop("final"))
     if set(payload) != set(FILES):
         raise ValueError("Unexpected report contents")
     groups = list(csv.DictReader(StringIO(payload["summary.csv"])))
     expected = {(track, method, mode) for track in ("raw","assisted")
                 for method, _ in METHODS for mode in ("gp","random")}
     if len(groups) != 52 or expected != {(r["track"],r["method"],r["mode"]) for r in groups} or any(
-            r["budget"] != budget or int(r["runs"]) != 100 for r in groups):
+            r["budget"] != budget or int(r["runs"]) != 40 for r in groups):
         raise ValueError("Incomplete search results")
     if len(list(csv.DictReader(StringIO(payload["intervals.csv"])))) != 546:
         raise ValueError("Incomplete inference")
@@ -76,8 +125,8 @@ def panel(budget):
     folder.mkdir(exist_ok=True)
     for name in FILES:
         (folder/name).write_text(payload[name], encoding="utf-8")
-    status = '<span class="pill ready">5,200 complete</span>'
-    link = f'<a class="button" href="{budget}/report.html">See results ↗</a>'
+    status = '<span class="pill ready">2,080 complete</span>'
+    link = f'<a class="button" href="{budget}/report.html#discovery">See results ↗</a>'
     return status, link
 
 
@@ -91,10 +140,12 @@ def build():
         items.append(f'<a href="https://github.com/Investments-RO/gp/blob/main/METHODS.md#{n:02d}-{anchor}">'
                      f'<i>{n:02d}</i><b>{escape(name)}</b><span>{escape(description)}</span><i>↗</i></a>')
     page = page.replace("[[methods]]", "".join(items))
+    archive = {}
     for budget in ("count", "time"):
-        status, link = panel(budget)
+        status, link = panel(budget, archive)
         page = page.replace("[["+budget+"_status]]",status).replace("[["+budget+"_link]]",link)
-    (OUT / "index.html").write_text(page, encoding="utf-8")
+    page = page.replace("[[archive]]", json.dumps(archive or None, separators=(",",":")).replace("<","\\u003c"))
+    (OUT / "index.html").write_text(page.replace("[[leaders]]", leaders()), encoding="utf-8")
 
 
 if __name__ == "__main__":

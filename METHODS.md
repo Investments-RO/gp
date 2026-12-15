@@ -19,7 +19,7 @@ All thirteen methods face the same decision. Given the information available now
 
 **Each method has its own random control.** The control keeps that method's initial program generator and draws fresh candidates throughout the search. Its evolutionary counterpart can also inherit and modify previous candidates. Both face the same input track, trading costs, selection rules and evaluation period. This comparison asks how much the evolutionary operators add to the opportunities already present in the representation.
 
-**Execution speed is a secondary comparison.** The time budget measures outputs per CPU second over 30 seconds. The count budget measures CPU time to score 2,400 outputs. Each ranking uses the median of 100 searches, with raw and assisted inputs reported separately. An implementation can process many candidates quickly yet need more time to find an eligible solution.
+**Execution speed is a secondary comparison.** The time budget measures outputs per CPU second over 30 seconds. The count budget measures CPU time to score 2,400 outputs. Each ranking uses the median of 40 searches, with raw and assisted inputs reported separately. An implementation can process many candidates quickly yet need more time to find an eligible solution.
 
 **The scope is deliberately specific.** These are C17 implementations adapted to a [shared instruction set](gp.h) with a 128-node ceiling. Some entries differ in their representation, others in how they create offspring. The papers explain the ideas behind each entry. The performance figures apply to the particular choices below.
 

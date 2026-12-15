@@ -14,7 +14,6 @@ import sys
 import time
 
 import features
-import quotes
 
 ROOT = Path(__file__).resolve().parent
 ENGINE = ROOT / "gp-study"
@@ -22,7 +21,7 @@ METHODS = ("Tree GP", "STGP", "LGP", "MEP", "GEP", "CGP", "PDGP", "GE",
            "TAG3P", "PushGP", "GSGP", "Meta-GP", "SMCGP")
 SOURCES = ("gp.h", "market.h", "study.c", "trees.c", "graphs.c", "market.c",
            "quotes.py", "features.py", "run.py", "report.py", "discovery.py")
-MARKET = "Dukascopy USATECH.IDX/USD · 15-minute decisions"
+MARKET = "Pepperstone NAS100 · 15-minute decisions"
 
 
 def digest(path):
@@ -47,30 +46,18 @@ def lock(root):
         yield
 
 
-def prepare(root):
-    folder = root / "quotes"
-    if not (folder / "MD5SUMS").is_file():
-        quotes.main(folder)
-    names = {quotes.filename(folder, day, side).name
-             for day in quotes.sessions() for side in ("BID", "ASK")}
-    for line in (folder / "MD5SUMS").read_text().splitlines():
-        ident, name = line.split()
-        names.remove(name)
-        if digest(folder / name) != ident:
-            sys.exit("Quote changed: "+name)
-    if names:
-        sys.exit("Incomplete market release")
-    features.main(root)
+def prepare(root, prices):
+    features.main(root, prices)
     setup = {
         "sources": {name: digest(ROOT / name) for name in SOURCES},
-        "binary": digest(ENGINE), "data": digest(folder / "MD5SUMS"),
+        "binary": digest(ENGINE), "data": digest(prices),
         "splits": {s: digest(root / (s+".bin")) for s in "ABC"},
         "regimes": {s: digest(root / (s+".reg")) for s in "ABC"},
         "arch": platform.machine(), "python": platform.python_version(),
         "cpu": next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                     if line.startswith("model name")),
         "compiler": subprocess.check_output(["gcc", "--version"], text=True).splitlines()[0],
-        "seeds": 100, "runs_per_budget": 5200, "evaluations": 2400, "cpu_seconds": 30,
+        "seeds": 40, "runs_per_budget": 2080, "evaluations": 2400, "cpu_seconds": 30,
     }
     manifest = root / "manifest.json"
     if manifest.exists() and json.loads(manifest.read_text()) != setup:
@@ -79,7 +66,7 @@ def prepare(root):
 
 
 def grid():
-    for seed in range(100):
+    for seed in range(40):
         for i in range(52):
             slot = (i*17 + seed*23) % 52
             yield slot % 13, slot//26, slot//13 % 2, seed
@@ -113,7 +100,7 @@ def release(root, budget, workers):
     if complete.exists():
         return
     jobs = list(grid())
-    if len(set(jobs)) != 5200:
+    if len(set(jobs)) != 2080:
         raise ValueError("Unbalanced experiment")
     def path(key):
         return directory / (code(key)+".frozen")
@@ -159,13 +146,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workdir", type=Path)
     parser.add_argument("--workers", type=int, required=True)
+    parser.add_argument("--prices", type=Path, required=True)
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("Provide a positive number of CPU workers.")
     root = args.workdir.resolve()
     with lock(root):
-        prepare(root)
-        for budget in ("count", "time"):
+        prepare(root, args.prices.resolve())
+        for budget in ("time", "count"):
             release(root, budget, args.workers)
 
 

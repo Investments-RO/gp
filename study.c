@@ -352,7 +352,7 @@ static int number(const char *s,int max) {
 int main(int argc,char **argv) {
     if (argc==8 && !strcmp(argv[1],"search")) {
         Decision d={.method=number(argv[2],METHODS-1),.assisted=number(argv[3],1),
-            .random=number(argv[4],1),.seed=number(argv[5],99),.timed=number(argv[6],1)};
+            .random=number(argv[4],1),.seed=number(argv[5],39),.timed=number(argv[6],1)};
         if (strlen(argv[7])>220) fail("Path too long");
         load(&a,'A');
         load(&b,'B');
@@ -378,7 +378,7 @@ int main(int argc,char **argv) {
         score_file(path,out,ret,programs,arrivals);
         ++count;
     }
-    if (count!=5200 || ferror(stdin) || ferror(out) || ferror(ret) || ferror(programs) ||
+    if (count!=2080 || ferror(stdin) || ferror(out) || ferror(ret) || ferror(programs) ||
         ferror(arrivals) || fclose(out) || fclose(ret) || fclose(programs) || fclose(arrivals)) fail("Incomplete release");
     return 0;
 }
